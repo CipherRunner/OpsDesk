@@ -25,6 +25,7 @@ services:
       OPS_DESK_JWT_SECRET: ${OPS_DESK_JWT_SECRET:-dev-only-change-this-jwt-secret-for-local-compose}
       # demo only
       OPS_DESK_DEMO_DATA_ENABLED: "true"
+      OPS_DESK_MCP_WRITE_ENABLED: ${OPS_DESK_MCP_WRITE_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy
