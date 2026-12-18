@@ -8,6 +8,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -18,6 +20,13 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private final JwtService jwtService;
+
+	/**
+	 * Keeps the context for the lifetime of the request. This filter does not run again on the ASYNC
+	 * dispatch that ends a streamed response (/mcp); Spring Security restores the context from here.
+	 */
+	private final SecurityContextRepository securityContextRepository =
+			new RequestAttributeSecurityContextRepository();
 
 	public JwtAuthenticationFilter(JwtService jwtService) {
 		this.jwtService = jwtService;
@@ -41,6 +50,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 						List.of(new SimpleGrantedAuthority("ROLE_" + authenticatedUser.role().name()))
 				);
 				SecurityContextHolder.getContext().setAuthentication(authentication);
+				securityContextRepository.saveContext(SecurityContextHolder.getContext(), request, response);
 			});
 		}
 
