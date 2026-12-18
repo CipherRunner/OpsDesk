@@ -40,6 +40,7 @@ public class UserService {
 
 	@Transactional(readOnly = true)
 	public List<UserResponse> getAssignableUsers() {
+		currentUserService.requireAnyRole(Role.ADMIN, Role.AGENT);
 		return userRepository.findByRoleInOrderByUsernameAsc(List.of(Role.ADMIN, Role.AGENT))
 				.stream()
 				.map(this::toResponse)
