@@ -148,6 +148,8 @@ Useful backend environment variables:
 - `SPRING_DATASOURCE_PASSWORD`
 - `OPS_DESK_JWT_SECRET`
 - `OPS_DESK_DEMO_DATA_ENABLED`
+- `OPS_DESK_MCP_ENABLED`
+- `OPS_DESK_MCP_WRITE_ENABLED`
 
 Frontend:
 
@@ -227,6 +229,49 @@ The API uses `/api` as its main prefix. Authenticated requests should send the J
 Ticket statuses: `OPEN`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`.
 
 Ticket priorities: `LOW`, `MEDIUM`, `HIGH`, `URGENT`.
+
+## MCP Server
+
+The backend includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can work with tickets. It uses the Streamable HTTP transport at `http://localhost:8080/mcp` and goes through the same services, access rules, and audit trail as the REST API: the assistant sees and changes only what the signed-in user may.
+
+| Tool | Available | Purpose |
+| --- | --- | --- |
+| `search_tickets` | always | Paginated list with optional `status` and `priority` filters. |
+| `get_ticket` | always | One ticket with its comments and audit trail. |
+| `list_assignable_users` | always | Users a ticket can be assigned to. Admins and agents only. |
+| `create_ticket` | write mode | Create a ticket. Agents are not allowed to. |
+| `add_comment` | write mode | Comment on a visible ticket. |
+| `update_ticket` | write mode | Change status, priority, and assignee in one all-or-nothing call. Admins and agents only. |
+
+**Enable it.** The read-only tools are on by default; `OPS_DESK_MCP_ENABLED=false` turns the server off. To register the write tools, start the backend with `OPS_DESK_MCP_WRITE_ENABLED=true` (property `opsdesk.mcp.write-enabled`). Docker Compose passes this variable through.
+
+**Get a token.** Every request to `/mcp` needs the JWT returned by the login endpoint:
+
+```bash
+curl -s -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"agent","password":"agent12345"}'
+```
+
+Copy the `token` field into the `OPSDESK_TOKEN` environment variable of the client. The token is valid for 2 hours and cannot be refreshed: log in again when the server starts answering `401`.
+
+**Configure the client.** Example `.mcp.json` for Claude Code; other clients need the same URL and header:
+
+```json
+{
+  "mcpServers": {
+    "opsdesk": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp",
+      "headers": {
+        "Authorization": "Bearer ${OPSDESK_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Do not commit a real token.
 
 ## Test Execution Commands
 

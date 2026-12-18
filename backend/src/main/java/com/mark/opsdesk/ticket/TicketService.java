@@ -7,6 +7,7 @@ import com.mark.opsdesk.ticket.dto.CreateTicketRequest;
 import com.mark.opsdesk.ticket.dto.TicketResponse;
 import com.mark.opsdesk.ticket.dto.UpdateTicketAssigneeRequest;
 import com.mark.opsdesk.ticket.dto.UpdateTicketPriorityRequest;
+import com.mark.opsdesk.ticket.dto.UpdateTicketRequest;
 import com.mark.opsdesk.ticket.dto.UpdateTicketStatusRequest;
 import com.mark.opsdesk.user.Role;
 import com.mark.opsdesk.user.User;
@@ -138,6 +139,29 @@ public class TicketService {
 		}
 		ticketRepository.flush();
 		return toResponse(ticket);
+	}
+
+	/**
+	 * Applies every field that is present, in one transaction: if one change is rejected, none is
+	 * kept. Each change is audited exactly as when it is made on its own.
+	 */
+	@Transactional
+	public TicketResponse updateTicket(Long id, UpdateTicketRequest request) {
+		if (request.status() == null && request.priority() == null && request.assignedTo() == null) {
+			throw new BadRequestException("At least one of status, priority or assignedTo is required");
+		}
+
+		TicketResponse response = null;
+		if (request.status() != null) {
+			response = updateStatus(id, new UpdateTicketStatusRequest(request.status()));
+		}
+		if (request.priority() != null) {
+			response = updatePriority(id, new UpdateTicketPriorityRequest(request.priority()));
+		}
+		if (request.assignedTo() != null) {
+			response = updateAssignee(id, new UpdateTicketAssigneeRequest(request.assignedTo()));
+		}
+		return response;
 	}
 
 	/**
