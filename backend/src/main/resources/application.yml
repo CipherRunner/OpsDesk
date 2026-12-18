@@ -16,6 +16,24 @@ spring:
   flyway:
     enabled: true
 
+  ai:
+    mcp:
+      server:
+        enabled: ${OPS_DESK_MCP_ENABLED:true}
+        name: opsdesk
+        version: 1.0.0
+        # SYNC on a servlet stack runs tools on the request thread, so the SecurityContext is there.
+        type: SYNC
+        protocol: STREAMABLE
+        streamable-http:
+          mcp-endpoint: /mcp
+        # The set of tools is fixed at startup and nothing else is offered.
+        tool-change-notification: false
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false
+
 management:
   endpoints:
     web:
@@ -28,6 +46,9 @@ management:
 opsdesk:
   demo-data:
     enabled: ${OPS_DESK_DEMO_DATA_ENABLED:false}
+  mcp:
+    # Registers the MCP tools that change data. Off by default: read-only tools only.
+    write-enabled: ${OPS_DESK_MCP_WRITE_ENABLED:false}
   security:
     jwt:
       # Required. No fallback on purpose: the app refuses to start without it.
