@@ -16,9 +16,13 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, login } = useAuth()
+  const { isLoading, user, login } = useAuth()
   const redirectTo =
     (location.state as LoginLocationState | null)?.from?.pathname ?? '/tickets'
+
+  if (isLoading) {
+    return null
+  }
 
   if (user) {
     return <Navigate to="/tickets" replace />
