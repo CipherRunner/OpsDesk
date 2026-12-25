@@ -34,6 +34,8 @@ public class SecurityConfig {
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		return http
+				// The API authenticates by bearer header, which browsers never attach on their own. The two
+				// cookie endpoints (refresh, logout) are protected by AuthController instead.
 				.csrf(csrf -> csrf.disable())
 				.httpBasic(httpBasic -> httpBasic.disable())
 				.formLogin(formLogin -> formLogin.disable())
@@ -45,7 +47,7 @@ public class SecurityConfig {
 								writeError(response, HttpStatus.FORBIDDEN, "Access denied", request))
 				)
 				.authorizeHttpRequests(authorize -> authorize
-						.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/users").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/users/assignable").hasAnyRole("ADMIN", "AGENT")
 						.requestMatchers(HttpMethod.GET, "/api/users").hasRole("ADMIN")
