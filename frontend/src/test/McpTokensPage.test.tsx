@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -98,6 +98,23 @@ describe('MCP tokens page', () => {
 
     expect(screen.queryByDisplayValue(RAW_TOKEN)).not.toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('')
+  })
+
+  it('does not leave a new token on screen for another user', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.type(await screen.findByLabelText('Name'), 'Laptop')
+    await user.click(screen.getByRole('button', { name: 'Create token' }))
+    expect(await screen.findByLabelText('Token')).toHaveValue(RAW_TOKEN)
+
+    // Someone else signed in from another tab, which shares the refresh cookie.
+    act(() => {
+      applyRefreshedSession('other-token', { id: 2, username: 'other', role: 'REQUESTER' })
+    })
+
+    expect(await screen.findByText('other · requester')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue(RAW_TOKEN)).not.toBeInTheDocument()
   })
 
   it('copies the token and says so when copying is not possible', async () => {

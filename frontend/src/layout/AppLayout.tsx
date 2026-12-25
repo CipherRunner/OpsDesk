@@ -61,7 +61,9 @@ export function AppLayout() {
       </aside>
 
       <main className="main-content">
-        <Outlet />
+        {/* A new key remounts the page if another tab signs in as someone else, so that nothing on
+            screen, such as a newly created token, outlives its owner. */}
+        <Outlet key={user?.id} />
       </main>
     </div>
   )
