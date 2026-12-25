@@ -1,3 +1,7 @@
+# The frontends are optional services (profiles), and Compose would silently start without one.
+# This line makes every command fail with a hint until a frontend has been chosen.
+x-frontend-choice: ${COMPOSE_PROFILES:?No frontend chosen - run ./start.sh or set COMPOSE_PROFILES=react or COMPOSE_PROFILES=angular}
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -42,9 +46,21 @@ services:
       retries: 10
       start_period: 40s
 
+  # Both frontends use the same port, so only one of them can run at a time.
   frontend:
+    profiles: [react]
     build:
       context: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:8080"
+
+  frontend-angular:
+    profiles: [angular]
+    build:
+      context: ./frontend-angular
     depends_on:
       backend:
         condition: service_healthy
