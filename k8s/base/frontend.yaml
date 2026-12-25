@@ -40,6 +40,11 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # Keep serving until the ingress controller has stopped sending requests to this pod.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           readinessProbe:
             httpGet:
               path: /
