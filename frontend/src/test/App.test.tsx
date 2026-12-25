@@ -5,8 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { AuthProvider } from '../auth/AuthProvider'
-import { clearSession, setToken } from '../auth/authStorage'
-import { getCurrentUser, login, type CurrentUserRole } from '../api/authApi'
+import { applyRefreshedSession, clearSession, getToken } from '../auth/authStorage'
+import { login, logout, restoreSession, type CurrentUserRole } from '../api/authApi'
 import {
   createTicket,
   getTicket,
@@ -19,8 +19,9 @@ import {
 import { getAssignableUsers } from '../api/usersApi'
 
 vi.mock('../api/authApi', () => ({
-  getCurrentUser: vi.fn(),
   login: vi.fn(),
+  logout: vi.fn(),
+  restoreSession: vi.fn(),
 }))
 
 vi.mock('../api/ticketsApi', () => ({
@@ -40,7 +41,8 @@ vi.mock('../api/usersApi', () => ({
 }))
 
 const mockLogin = vi.mocked(login)
-const mockGetCurrentUser = vi.mocked(getCurrentUser)
+const mockLogout = vi.mocked(logout)
+const mockRestoreSession = vi.mocked(restoreSession)
 const mockCreateTicket = vi.mocked(createTicket)
 const mockGetTicket = vi.mocked(getTicket)
 const mockGetTicketComments = vi.mocked(getTicketComments)
@@ -81,13 +83,16 @@ function renderApp(initialPath: string) {
 }
 
 function signInAs(role: CurrentUserRole = 'REQUESTER') {
-  setToken('test-token')
-  mockGetCurrentUser.mockResolvedValue({ id: 1, username: 'tester', role })
+  mockRestoreSession.mockImplementation(async () => {
+    applyRefreshedSession('test-token', { id: 1, username: 'tester', role })
+  })
 }
 
 beforeEach(() => {
-  localStorage.clear()
+  clearSession()
   vi.clearAllMocks()
+  mockLogout.mockResolvedValue(undefined)
+  mockRestoreSession.mockRejectedValue(new Error('no refresh cookie'))
   mockGetTickets.mockResolvedValue({
     content: [],
     page: 0,
@@ -115,7 +120,7 @@ describe('OpsDesk user flows', () => {
 
     renderApp('/login')
 
-    await user.type(screen.getByLabelText(/username/i), 'agent')
+    await user.type(await screen.findByLabelText(/username/i), 'agent')
     await user.type(screen.getByLabelText(/password/i), 'secret')
     await user.click(screen.getByRole('button', { name: /sign in/i }))
 
@@ -123,7 +128,8 @@ describe('OpsDesk user flows', () => {
       username: 'agent',
       password: 'secret',
     })
-    expect(localStorage.getItem('opsdesk_token')).toBe('session-token')
+    expect(getToken()).toBe('session-token')
+    expect(localStorage).toHaveLength(0)
     expect(await screen.findByRole('heading', { name: 'Tickets' })).toBeInTheDocument()
   })
 
@@ -138,6 +144,48 @@ describe('OpsDesk user flows', () => {
     })
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('restores the session on page load and stays on the requested page', async () => {
+    signInAs('AGENT')
+
+    renderApp('/tickets/7')
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'VPN access broken' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('tester · agent')).toBeInTheDocument()
+  })
+
+  it('shows the login page when the session cannot be restored', async () => {
+    renderApp('/tickets')
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(mockGetTickets).not.toHaveBeenCalled()
+  })
+
+  it('logs out on the server and returns to the login page', async () => {
+    const user = userEvent.setup()
+    signInAs()
+
+    renderApp('/tickets')
+    await user.click(await screen.findByRole('button', { name: 'Logout' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(mockLogout).toHaveBeenCalledTimes(1)
+    expect(getToken()).toBeNull()
+  })
+
+  it('stays signed in and says so when the server cannot be told about the logout', async () => {
+    const user = userEvent.setup()
+    signInAs()
+    mockLogout.mockRejectedValue(new Error('Network Error'))
+
+    renderApp('/tickets')
+    await user.click(await screen.findByRole('button', { name: 'Logout' }))
+
+    expect(await screen.findByText(/could not sign out/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tickets' })).toBeInTheDocument()
   })
 
   it('renders loaded tickets on the ticket list page', async () => {
