@@ -1,5 +1,5 @@
 # OpsDesk 
-# Java 21 · Spring Boot 3 · React · PostgreSQL · Docker · GitHub Actions
+# Java 21 · Spring Boot 3 · React or Angular · PostgreSQL · Docker · GitHub Actions
 
 
 [![Release](https://github.com/CipherRunner/OpsDesk/actions/workflows/release.yml/badge.svg)](https://github.com/CipherRunner/OpsDesk/actions/workflows/release.yml)
@@ -8,12 +8,20 @@
 
 ## Project Overview
 
-OpsDesk is a monolithic fullstack IT service desk application for managing support tickets in a small helpdesk workflow. The repository contains a Spring Boot backend, a React TypeScript frontend, PostgreSQL persistence, Docker Compose setup, automated backend tests, and a GitHub Actions CI workflow.
+OpsDesk is a monolithic fullstack IT service desk application for managing support tickets in a small helpdesk workflow. The repository contains a Spring Boot backend, two interchangeable TypeScript frontends (React and Angular), PostgreSQL persistence, Docker Compose setup, automated tests, and GitHub Actions workflows.
 
-The application is intentionally kept as one project with two main application modules:
+The application is intentionally kept as one project with these modules:
 
 - `backend/` - Java Spring Boot REST API
 - `frontend/` - React single-page application served by Vite in development and Nginx in Docker
+- `frontend-angular/` - Angular single-page application with the same features, served by the Angular CLI in development and Nginx in Docker
+- `e2e/` - Playwright tests that run unchanged against either frontend
+
+Only one frontend runs at a time. You choose it on the first start:
+
+```bash
+./start.sh
+```
 
 ## Main Features
 
@@ -29,7 +37,9 @@ The application is intentionally kept as one project with two main application m
 - Ticket comments.
 - Ticket audit records for creation, status changes, priority changes, assignee changes, and comments.
 - Flyway-managed database schema.
+- React and Angular frontends with the same pages, texts, styles, and session rules.
 - Backend unit and integration tests, including PostgreSQL-backed integration tests with Testcontainers.
+- Unit tests for both frontends and one shared end-to-end suite.
 
 ## Screenshots
 
@@ -53,38 +63,55 @@ The application is intentionally kept as one project with two main application m
 - Maven wrapper
 - JUnit, Mockito, AssertJ, MockMvc, and Testcontainers
 
-### Frontend
+### Frontends
 
-- React 19
-- TypeScript
-- Vite
-- React Router
-- TanStack Query
-- Axios
-- ESLint
+| | React (`frontend/`) | Angular (`frontend-angular/`) |
+| --- | --- | --- |
+| Version | React 19 | Angular 22, standalone components |
+| Language | TypeScript | TypeScript, strict mode |
+| State | Context, TanStack Query | Services and signals |
+| HTTP | Axios with interceptors | `HttpClient` with an interceptor, `httpResource` |
+| Routing | React Router | Angular Router with guards and lazy routes |
+| Forms | Controlled components | Reactive forms |
+| Build | Vite | Angular CLI |
+| Tests | Vitest, Testing Library | Vitest, Testing Library |
+| Lint | ESLint | ESLint with angular-eslint |
+
+They differ in one visible way: React caches server data and retries failed reads through TanStack Query, while Angular loads data when a page opens and reports errors at once.
+
+### End-to-end tests
+
+- Playwright
 
 ### DevOps
 
-- Dockerfiles for backend and frontend
-- Docker Compose with PostgreSQL, backend, and frontend services
-- GitHub Actions CI
+- Dockerfiles for the backend and both frontends
+- Docker Compose with PostgreSQL, the backend, and one frontend chosen by profile
+- GitHub Actions for CI and image publishing
 
 ## Architecture Overview
 
 ```mermaid
 flowchart LR
-    Browser["Browser"] --> Frontend["React SPA"]
+    Browser["Browser"] --> Frontend
+    subgraph Frontend["One frontend, chosen by Compose profile"]
+        React["React SPA<br/>profile: react"]
+        Angular["Angular SPA<br/>profile: angular"]
+    end
     Frontend -->|"/api requests + JWT"| Backend["Spring Boot REST API"]
     Backend --> Security["Spring Security + JWT"]
     Backend --> Services["User, ticket, comment, audit services"]
     Services --> JPA["Spring Data JPA"]
     JPA --> Database[("PostgreSQL")]
     Backend --> Flyway["Flyway migrations"]
-    Compose["Docker Compose"] --> Frontend
+    Start["start.sh"] --> Compose["Docker Compose"]
+    Compose --> Frontend
     Compose --> Backend
     Compose --> Database
-    CI["GitHub Actions"] --> BackendTests["mvn test"]
-    CI --> FrontendBuild["npm ci + npm run build"]
+    CI["GitHub Actions"] --> BackendTests["Backend tests"]
+    CI --> FrontendChecks["Lint, tests, build<br/>React and Angular"]
+    CI --> E2E["Playwright<br/>React and Angular"]
+    CI --> Images["Docker images"]
 ```
 
 ## Roadmap
@@ -110,9 +137,24 @@ OpsDesk/
     Dockerfile
     package.json
     vite.config.ts
-  .github/workflows/ci.yml
+  frontend-angular/
+    src/
+    public/
+    Dockerfile
+    package.json
+    angular.json
+  e2e/
+    tests/
+    playwright.config.ts
+  docs/
+  .github/workflows/
+    ci.yml
+    release.yml
+  start.sh
   docker-compose.yml
+  docker-compose.prod.yml
   .env.example
+  PROJECT_RULES.md
   README.md
 ```
 
@@ -121,7 +163,7 @@ OpsDesk/
 Prerequisites:
 
 - Java 21
-- Node.js 24 or another current Node.js version compatible with the frontend lockfile
+- Node.js 24 (24.15 or newer, required by the Angular CLI)
 - PostgreSQL for local backend development
 - Docker if you want to run Testcontainers-based integration tests or the full Compose stack
 
@@ -158,7 +200,7 @@ Useful backend environment variables:
 - `OPS_DESK_MCP_TOKEN_DEFAULT_TTL` - MCP token lifetime if none is chosen, default `P30D`
 - `OPS_DESK_MCP_TOKEN_MAX_TTL` - longest lifetime a user can choose, default `P90D`; both must be whole days
 
-Frontend:
+React frontend, at `http://localhost:5173`:
 
 ```bash
 cd frontend
@@ -166,14 +208,49 @@ npm ci
 npm run dev
 ```
 
-The Vite dev server proxies `/api` requests to `http://localhost:8080`. The default Vite URL is `http://localhost:5173`.
+Angular frontend, at `http://localhost:4200`:
+
+```bash
+cd frontend-angular
+npm ci
+npm start
+```
+
+Both dev servers proxy `/api` requests to `http://localhost:8080`.
 
 ## Docker Setup
+
+`start.sh` builds and starts the stack in Git Bash on Windows and on Linux:
+
+| Command | Effect |
+| --- | --- |
+| `./start.sh` | Start with the saved frontend. Asks "React or Angular?" on the first run. |
+| `./start.sh react` or `./start.sh angular` | Start with this frontend without asking, and save the choice. |
+| `./start.sh --choose` | Ask again. |
+
+From PowerShell, open Git Bash or run `& "C:\Program Files\Git\bin\bash.exe" start.sh`.
+
+The stack starts:
+
+- PostgreSQL database
+- Backend API on `http://localhost:8080`
+- The chosen frontend on `http://localhost:3000` by default
+
+Switching replaces only the frontend container; the database volume is kept. The new image is built first, so a failed build leaves the running frontend in place.
+
+**How the choice works.** `frontend` has the Compose profile `react` and `frontend-angular` has `angular`. The script saves the choice as `COMPOSE_PROFILES` in the untracked `.env` file, which Compose reads as well, so ordinary commands such as `docker compose up --build`, `docker compose logs`, or `docker compose down` then work with the same frontend. Until a frontend is chosen, every Compose command stops with a hint instead of silently starting without one. To skip the script, set the variable yourself:
+
+```bash
+COMPOSE_PROFILES=angular docker compose up --build
+```
+
+The `--profile` flag alone is not enough, and a misspelled profile name starts the stack without a frontend.
 
 Copy `.env.example` to `.env` if you want to override the default Docker Compose values.
 
 Supported Compose variables from `.env.example`:
 
+- `COMPOSE_PROFILES` - `react` or `angular`, normally set by `start.sh`
 - `POSTGRES_DB`
 - `POSTGRES_USER`
 - `POSTGRES_PASSWORD`
@@ -183,17 +260,7 @@ Supported Compose variables from `.env.example`:
 - `OPS_DESK_REFRESH_COOKIE_SECURE` (defaults to `false` here, because the local stack uses plain HTTP)
 - `OPS_DESK_MCP_TOKEN_DEFAULT_TTL`
 - `OPS_DESK_MCP_TOKEN_MAX_TTL`
-- `FRONTEND_PORT`
-
-```bash
-docker compose up --build
-```
-
-The Compose stack starts:
-
-- PostgreSQL database
-- Backend API on `http://localhost:8080`
-- Frontend on `http://localhost:3000` by default
+- `FRONTEND_PORT` - shared by both frontends
 
 The frontend container proxies `/api` to the backend container. Docker Compose enables demo data with `OPS_DESK_DEMO_DATA_ENABLED=true`.
 
@@ -227,6 +294,7 @@ The API uses `/api` as its main prefix. Authenticated requests should send the J
 | `POST` | `/api/auth/logout` | Revoke the session on the server and clear the cookie. |
 | `GET` | `/api/me` | Return the authenticated user. |
 | `GET` | `/api/users` | Admin-only user list. |
+| `GET` | `/api/users/assignable` | Users a ticket can be assigned to. Admins and agents only. |
 | `POST` | `/api/users` | Create users. The first user must be an admin; later user creation requires admin authorization. |
 | `POST` | `/api/tickets` | Create a ticket. Agents are not allowed to create requester tickets. |
 | `GET` | `/api/tickets` | Paginated ticket list with optional `status` and `priority` filters. Requesters only see their own tickets. |
@@ -317,7 +385,7 @@ cd backend
 
 The backend integration tests use Testcontainers with PostgreSQL, so Docker must be available for the integration test container.
 
-Frontend tests, build and lint:
+Frontend tests, build and lint, with the same commands in `frontend/` and `frontend-angular/`:
 
 ```bash
 cd frontend
@@ -327,9 +395,21 @@ npm run build
 npm run lint
 ```
 
+End-to-end tests run against whichever frontend is started. They need demo data, which `start.sh` enables, and leave a few tickets behind:
+
+```bash
+./start.sh angular
+cd e2e
+npm ci
+npx playwright install chromium
+npm test
+```
+
+Set `BASE_URL` if the frontend is not at `http://localhost:3000`.
+
 ## Getting Started
 ```bash
-docker compose up --build
+./start.sh
 ```
 
 App available at: http://localhost:3000/login
@@ -340,10 +420,12 @@ Backend health check: http://localhost:8080/actuator/health
 
 GitHub Actions is configured in .github/workflows/ci.yml and runs on push and pull_request.
 
-Backend job: starts a PostgreSQL 16 service, sets up Java 21 with Temurin, caches Maven dependencies, and runs mvn test from backend/.
-Frontend job: sets up Node.js 24, uses the frontend package-lock.json for npm caching, runs npm ci, and runs npm run build from frontend/.
+- Backend tests: Java 21 (Temurin) with cached Maven dependencies runs `./mvnw -B test`. Testcontainers starts PostgreSQL.
+- Frontend checks: lint, tests, and build on Node.js 24, once for React and once for Angular.
+- End-to-end tests: start the stack with `./start.sh react` and `./start.sh angular` and run the same Playwright suite against each.
+- Docker build: builds the backend image and both frontend images without publishing them.
 
-A separate .github/workflows/release.yml publishes Docker images on every push to main (or manually via workflow_dispatch). It builds and pushes both opsdesk-backend and opsdesk-frontend to GitHub Container Registry (ghcr.io/<owner>/opsdesk-backend and ghcr.io/<owner>/opsdesk-frontend), tagging each image with the commit SHA (sha-<short-sha>) as well as a floating latest tag. Build layers are cached via GitHub Actions cache (type=gha) to keep subsequent builds fast.
+A separate .github/workflows/release.yml publishes Docker images on every push to main (or manually via workflow_dispatch). It builds and pushes three images to GitHub Container Registry: `ghcr.io/<owner>/opsdesk-backend`, `ghcr.io/<owner>/opsdesk-frontend` (React), and `ghcr.io/<owner>/opsdesk-frontend-angular`, tagging each image with the commit SHA (sha-<short-sha>) as well as a floating latest tag. Build layers are cached per image via GitHub Actions cache (type=gha) to keep subsequent builds fast.
 
 
 
