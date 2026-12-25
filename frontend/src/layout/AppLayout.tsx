@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth'
 
 const navItems = [
   { to: '/tickets', label: 'Tickets' },
+  { to: '/mcp-tokens', label: 'MCP tokens' },
 ]
 
 export function AppLayout() {

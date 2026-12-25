@@ -19,6 +19,7 @@ The application is intentionally kept as one project with two main application m
 
 - JWT login with protected frontend routes.
 - Short-lived access tokens with rotating refresh tokens, reuse detection, and server-side logout.
+- Personal, revocable tokens for MCP clients with read-only or read-write permissions.
 - Role model with `ADMIN`, `AGENT`, and `REQUESTER`.
 - Demo users and demo tickets when demo data is enabled.
 - Ticket creation for authenticated non-agent users.
@@ -154,6 +155,8 @@ Useful backend environment variables:
 - `OPS_DESK_DEMO_DATA_ENABLED`
 - `OPS_DESK_MCP_ENABLED`
 - `OPS_DESK_MCP_WRITE_ENABLED`
+- `OPS_DESK_MCP_TOKEN_DEFAULT_TTL` - MCP token lifetime if none is chosen, default `P30D`
+- `OPS_DESK_MCP_TOKEN_MAX_TTL` - longest lifetime a user can choose, default `P90D`; both must be whole days
 
 Frontend:
 
@@ -178,6 +181,8 @@ Supported Compose variables from `.env.example`:
 - `OPS_DESK_ACCESS_TOKEN_TTL`
 - `OPS_DESK_REFRESH_TOKEN_TTL`
 - `OPS_DESK_REFRESH_COOKIE_SECURE` (defaults to `false` here, because the local stack uses plain HTTP)
+- `OPS_DESK_MCP_TOKEN_DEFAULT_TTL`
+- `OPS_DESK_MCP_TOKEN_MAX_TTL`
 - `FRONTEND_PORT`
 
 ```bash
@@ -234,6 +239,9 @@ The API uses `/api` as its main prefix. Authenticated requests should send the J
 | `GET` | `/api/tickets/{id}/audit` | List audit entries visible to the current user. |
 | `GET` | `/actuator/health` | Public health endpoint. |
 | `GET` | `/actuator/info` | Public info endpoint. |
+| `GET` | `/api/mcp-tokens` | Own MCP tokens, without the token or its hash. |
+| `POST` | `/api/mcp-tokens` | Create an MCP token. The full value is returned only here. |
+| `DELETE` | `/api/mcp-tokens/{id}` | Revoke an own MCP token. Foreign ones answer `404`. |
 
 ### Sessions
 
@@ -262,15 +270,14 @@ The backend includes a [Model Context Protocol](https://modelcontextprotocol.io)
 
 **Enable it.** The read-only tools are on by default; `OPS_DESK_MCP_ENABLED=false` turns the server off. To register the write tools, start the backend with `OPS_DESK_MCP_WRITE_ENABLED=true` (property `opsdesk.mcp.write-enabled`). Docker Compose passes this variable through.
 
-**Get a token.** Every request to `/mcp` needs the JWT returned by the login endpoint:
+**Create a token.** Sign in to the web interface, open **MCP tokens**, and choose a name, permissions, and a lifetime (30 days by default, 90 at most). The full token starts with `opsdesk_mcp_` and is shown once, right after creation: copy it into the `OPSDESK_TOKEN` environment variable of the client.
 
-```bash
-curl -s -X POST http://localhost:8080/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"agent","password":"agent12345"}'
-```
+- A token works only on `/mcp`. The REST API answers `401` to it, so it cannot be used to create further tokens.
+- `READ` tokens can call only the read-only tools. `WRITE` tokens can also change data, but only if the server runs with `OPS_DESK_MCP_WRITE_ENABLED=true`. With that flag on, clients with a `READ` token still see the write tools in the list; calling them returns an error.
+- A token never has more rights than its owner. The owner's role is read from the database on every request, and the audit trail names the owner.
+- The database stores only the SHA-256 hash, so a lost token cannot be recovered. Create a new one instead.
 
-Copy the `token` field into the `OPSDESK_TOKEN` environment variable of the client. The token is valid for 2 hours and cannot be refreshed: log in again when the server starts answering `401`.
+An ordinary access JWT is accepted on `/mcp` too, which is handy for a quick manual test, but it expires after 15 minutes.
 
 **Configure the client.** Example `.mcp.json` for Claude Code; other clients need the same URL and header:
 
@@ -289,6 +296,8 @@ Copy the `token` field into the `OPSDESK_TOKEN` environment variable of the clie
 ```
 
 Do not commit a real token.
+
+**Revoke a token.** Press **Revoke** next to it on the same page. Revocation and expiry apply from the next request on, including in MCP sessions that are already open; the client then gets `401`.
 
 ## Test Execution Commands
 

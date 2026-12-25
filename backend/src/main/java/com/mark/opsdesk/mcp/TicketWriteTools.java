@@ -54,7 +54,7 @@ public class TicketWriteTools {
 					+ "Omit to leave it unassigned.")
 			String assignedTo
 	) {
-		return support.call("create_ticket", () -> ticketService.createTicket(
+		return support.callWrite("create_ticket", () -> ticketService.createTicket(
 				support.validated(new CreateTicketRequest(title, description, priority, assignedTo))));
 	}
 
@@ -71,7 +71,7 @@ public class TicketWriteTools {
 			@McpToolParam(description = "Comment text, up to 2000 characters.")
 			String content
 	) {
-		return support.call("add_comment", () -> ticketCommentService.addComment(
+		return support.callWrite("add_comment", () -> ticketCommentService.addComment(
 				support.requireTicketId(ticketId),
 				support.validated(new CreateTicketCommentRequest(content))
 		));
@@ -98,7 +98,7 @@ public class TicketWriteTools {
 					+ "(see list_assignable_users). Removing an assignee is not supported.")
 			String assignedTo
 	) {
-		return support.call("update_ticket", () -> ticketService.updateTicket(
+		return support.callWrite("update_ticket", () -> ticketService.updateTicket(
 				support.requireTicketId(ticketId),
 				support.validated(new UpdateTicketRequest(status, priority, assignedTo))
 		));

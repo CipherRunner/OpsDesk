@@ -24,6 +24,8 @@ For `docker-compose.prod.yml`, set these values outside the repository before ru
 | `OPS_DESK_ACCESS_TOKEN_TTL` | No | Access token lifetime as an ISO-8601 duration. Defaults to `PT15M`. |
 | `OPS_DESK_REFRESH_TOKEN_TTL` | No | Refresh token lifetime. Defaults to `P7D`. |
 | `OPS_DESK_REFRESH_COOKIE_SECURE` | No | Defaults to `true`, which requires HTTPS. Do not disable it outside local runs. |
+| `OPS_DESK_MCP_TOKEN_DEFAULT_TTL` | No | Default MCP token lifetime in whole days. Defaults to `P30D`. |
+| `OPS_DESK_MCP_TOKEN_MAX_TTL` | No | Longest MCP token lifetime a user can choose. Defaults to `P90D`. |
 | `POSTGRES_DB` | No | Database name. Defaults to `opsdesk`. |
 | `POSTGRES_USER` | No | Database user. Defaults to `opsdesk`. |
 | `FRONTEND_PORT` | No | Host port for the frontend container. Defaults to `3000`. |
