@@ -18,6 +18,7 @@ The application is intentionally kept as one project with two main application m
 ## Main Features
 
 - JWT login with protected frontend routes.
+- Short-lived access tokens with rotating refresh tokens, reuse detection, and server-side logout.
 - Role model with `ADMIN`, `AGENT`, and `REQUESTER`.
 - Demo users and demo tickets when demo data is enabled.
 - Ticket creation for authenticated non-agent users.
@@ -147,6 +148,9 @@ Useful backend environment variables:
 - `SPRING_DATASOURCE_USERNAME`
 - `SPRING_DATASOURCE_PASSWORD`
 - `OPS_DESK_JWT_SECRET`
+- `OPS_DESK_ACCESS_TOKEN_TTL` - access token lifetime, default `PT15M`
+- `OPS_DESK_REFRESH_TOKEN_TTL` - refresh token lifetime, default `P7D`
+- `OPS_DESK_REFRESH_COOKIE_SECURE` - `Secure` flag of the refresh cookie, default `true`; `false` in the `dev` profile
 - `OPS_DESK_DEMO_DATA_ENABLED`
 - `OPS_DESK_MCP_ENABLED`
 - `OPS_DESK_MCP_WRITE_ENABLED`
@@ -171,6 +175,9 @@ Supported Compose variables from `.env.example`:
 - `POSTGRES_USER`
 - `POSTGRES_PASSWORD`
 - `OPS_DESK_JWT_SECRET`
+- `OPS_DESK_ACCESS_TOKEN_TTL`
+- `OPS_DESK_REFRESH_TOKEN_TTL`
+- `OPS_DESK_REFRESH_COOKIE_SECURE` (defaults to `false` here, because the local stack uses plain HTTP)
 - `FRONTEND_PORT`
 
 ```bash
@@ -210,7 +217,9 @@ The API uses `/api` as its main prefix. Authenticated requests should send the J
 
 | Method | Endpoint | Notes |
 | --- | --- | --- |
-| `POST` | `/api/auth/login` | Login and receive a JWT plus current user data. |
+| `POST` | `/api/auth/login` | Login and receive a JWT plus current user data. Sets the refresh cookie. |
+| `POST` | `/api/auth/refresh` | Exchange the refresh cookie for a new JWT and a new refresh cookie. |
+| `POST` | `/api/auth/logout` | Revoke the session on the server and clear the cookie. |
 | `GET` | `/api/me` | Return the authenticated user. |
 | `GET` | `/api/users` | Admin-only user list. |
 | `POST` | `/api/users` | Create users. The first user must be an admin; later user creation requires admin authorization. |
@@ -225,6 +234,14 @@ The API uses `/api` as its main prefix. Authenticated requests should send the J
 | `GET` | `/api/tickets/{id}/audit` | List audit entries visible to the current user. |
 | `GET` | `/actuator/health` | Public health endpoint. |
 | `GET` | `/actuator/info` | Public info endpoint. |
+
+### Sessions
+
+- The access token is a JWT valid for 15 minutes. The frontend keeps it in memory only.
+- The refresh token is a random opaque string valid for 7 days, sent as an `HttpOnly`, `SameSite=Strict`, `Secure` cookie limited to `/api/auth`. The database stores only its SHA-256 hash.
+- Every refresh replaces the token. Using an old one again revokes the whole login and requires signing in again.
+- `refresh` and `logout` require an `X-Requested-With` header as a CSRF defence; without it they answer `403`.
+- After logout, an access token that was already issued stays valid until it expires.
 
 Ticket statuses: `OPEN`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`.
 
@@ -291,16 +308,15 @@ cd backend
 
 The backend integration tests use Testcontainers with PostgreSQL, so Docker must be available for the integration test container.
 
-Frontend build and lint:
+Frontend tests, build and lint:
 
 ```bash
 cd frontend
 npm ci
+npm test
 npm run build
 npm run lint
 ```
-
-There is no dedicated frontend test script in `frontend/package.json` at the moment.
 
 ## Getting Started
 ```bash
