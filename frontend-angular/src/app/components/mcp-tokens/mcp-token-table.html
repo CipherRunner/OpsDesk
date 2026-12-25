@@ -1,0 +1,71 @@
+@if (tokens().length === 0) {
+  <div class="empty-state">
+    <h2>No tokens yet</h2>
+    <p>Create one to connect an MCP client.</p>
+  </div>
+} @else {
+  <div class="table-wrap">
+    <table class="ticket-table">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Permissions</th>
+          <th scope="col">Status</th>
+          <th scope="col">Created</th>
+          <th scope="col">Expires</th>
+          <th scope="col">Last used</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (token of tokens(); track token.id) {
+          <tr>
+            <td class="token-name">{{ token.name }}</td>
+            <td>{{ token.scope === 'WRITE' ? 'Read and write' : 'Read only' }}</td>
+            <td>
+              <span class="badge" [class]="statusClasses[token.status]">{{
+                token.status | enumLabel
+              }}</span>
+            </td>
+            <td>{{ token.createdAt | dateTime }}</td>
+            <td>{{ token.expiresAt | dateTime }}</td>
+            <td>{{ token.lastUsedAt ? (token.lastUsedAt | dateTime) : 'Never' }}</td>
+            <td>
+              @if (token.status === 'ACTIVE') {
+                @if (confirmingId() === token.id) {
+                  <div
+                    class="token-actions"
+                    role="group"
+                    [attr.aria-label]="'Revoke ' + token.name + '?'"
+                  >
+                    <span>Clients using it will stop working.</span>
+                    <button
+                      class="table-link-button danger-link"
+                      type="button"
+                      [disabled]="isRevoking()"
+                      (click)="confirmRevoke(token)"
+                    >
+                      Confirm revoke
+                    </button>
+                    <button class="table-link-button" type="button" (click)="confirmingId.set(null)">
+                      Cancel
+                    </button>
+                  </div>
+                } @else {
+                  <button
+                    class="table-link-button danger-link"
+                    type="button"
+                    [attr.aria-label]="'Revoke ' + token.name"
+                    (click)="confirmingId.set(token.id)"
+                  >
+                    Revoke
+                  </button>
+                }
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
