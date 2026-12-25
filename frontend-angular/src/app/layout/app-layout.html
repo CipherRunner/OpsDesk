@@ -1,0 +1,39 @@
+@if (user(); as user) {
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">OD</span>
+        <span>OpsDesk</span>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        @for (item of navItems; track item.to) {
+          <a
+            class="nav-link"
+            [routerLink]="item.to"
+            routerLinkActive="nav-link-active"
+            ariaCurrentWhenActive="page"
+            >{{ item.label }}</a
+          >
+        }
+      </nav>
+
+      <p class="helper-text sidebar-user">{{ user.username }} · {{ user.role.toLowerCase() }}</p>
+
+      <button class="logout-button" type="button" (click)="logout()">Logout</button>
+      @if (logoutError()) {
+        <p class="form-error">{{ logoutError() }}</p>
+      }
+    </aside>
+
+    <main class="main-content">
+      <!--
+        Tracked by user id: if another tab signs in as someone else, the page is created anew, so
+        neither loaded data nor a token on screen outlives its owner.
+      -->
+      @for (userId of [user.id]; track userId) {
+        <router-outlet />
+      }
+    </main>
+  </div>
+}
