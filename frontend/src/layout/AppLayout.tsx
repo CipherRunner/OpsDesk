@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 
@@ -9,8 +10,18 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
 
-  function handleLogout() {
-    logout()
+  const [logoutError, setLogoutError] = useState('')
+
+  async function handleLogout() {
+    setLogoutError('')
+
+    try {
+      await logout()
+    } catch {
+      setLogoutError('Could not sign out. Check your connection and try again.')
+      return
+    }
+
     navigate('/login', { replace: true })
   }
 
@@ -45,6 +56,7 @@ export function AppLayout() {
         <button className="logout-button" type="button" onClick={handleLogout}>
           Logout
         </button>
+        {logoutError ? <p className="form-error">{logoutError}</p> : null}
       </aside>
 
       <main className="main-content">

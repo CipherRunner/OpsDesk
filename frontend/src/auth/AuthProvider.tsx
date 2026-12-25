@@ -1,41 +1,31 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  getCurrentUser,
   login as loginRequest,
+  logout as logoutRequest,
+  restoreSession,
   type CurrentUser,
   type LoginRequest,
 } from '../api/authApi'
 import { AuthContext, type AuthContextValue } from './AuthContext'
-import { clearSession, getToken, onSessionCleared, setToken } from './authStorage'
+import { clearSession, onSessionCleared, onSessionRefreshed, setToken } from './authStorage'
 
 /**
- * Owns the signed-in user. Only the token is persisted; who the token belongs to is asked from
- * the API on startup, so a role change on the server is picked up on the next reload instead of
- * being trusted from browser storage.
+ * Owns the signed-in user. Nothing is kept in browser storage: on startup the session is restored
+ * with the refresh cookie, and every refresh returns the user as the server sees them now.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null)
-  const [isLoading, setIsLoading] = useState(() => Boolean(getToken()))
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => onSessionCleared(() => setUser(null)), [])
+  useEffect(() => onSessionRefreshed(setUser), [])
 
   useEffect(() => {
-    if (!getToken()) {
-      return
-    }
-
     let ignore = false
 
-    getCurrentUser()
-      .then((currentUser) => {
-        if (!ignore) {
-          setUser(currentUser)
-        }
-      })
+    restoreSession()
       .catch(() => {
-        // A 401 has already cleared the session through the http interceptor; any other failure
-        // (network, 5xx) also means we cannot trust the token for this page load.
-        if (!ignore) {
-          clearSession()
-        }
+        // Not signed in, or the session is over: the login page is shown.
       })
       .finally(() => {
         if (!ignore) {
@@ -48,7 +38,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  useEffect(() => onSessionCleared(() => setUser(null)), [])
 
   const login = useCallback(async (request: LoginRequest) => {
     const response = await loginRequest(request)
@@ -57,7 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(response.user)
   }, [])
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    await logoutRequest()
     clearSession()
   }, [])
 
