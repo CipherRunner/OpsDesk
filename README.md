@@ -98,8 +98,14 @@ flowchart LR
         React["React SPA<br/>profile: react"]
         Angular["Angular SPA<br/>profile: angular"]
     end
-    Frontend -->|"/api requests + JWT"| Backend["Spring Boot REST API"]
-    Backend --> Security["Spring Security + JWT"]
+    Assistant["AI assistant<br/>MCP client"]
+    subgraph Backend["Spring Boot backend"]
+        REST["REST API<br/>/api"]
+        MCP["MCP server<br/>/mcp"]
+    end
+    Frontend -->|"/api requests + JWT"| REST
+    Assistant -->|"/mcp requests + MCP token"| MCP
+    Backend --> Security["Spring Security<br/>JWT and MCP tokens"]
     Backend --> Services["User, ticket, comment, audit services"]
     Services --> JPA["Spring Data JPA"]
     JPA --> Database[("PostgreSQL")]
