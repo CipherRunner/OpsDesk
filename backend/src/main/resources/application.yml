@@ -53,4 +53,9 @@ opsdesk:
     jwt:
       # Required. No fallback on purpose: the app refuses to start without it.
       secret: ${OPS_DESK_JWT_SECRET:}
-      expiration: PT2H
+      # Lifetime of the access token.
+      expiration: ${OPS_DESK_ACCESS_TOKEN_TTL:PT15M}
+    refresh-token:
+      expiration: ${OPS_DESK_REFRESH_TOKEN_TTL:P7D}
+      # Set to false only when the app is served over plain HTTP, i.e. local runs.
+      cookie-secure: ${OPS_DESK_REFRESH_COOKIE_SECURE:true}
