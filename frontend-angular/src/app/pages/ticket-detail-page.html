@@ -1,0 +1,62 @@
+<!-- value() throws while a resource is in the error state, hence hasValue(). -->
+@let loadedTicket = ticket.hasValue() ? ticket.value() : undefined;
+
+<section class="page">
+  <div class="page-header page-header-row">
+    <div>
+      <p class="eyebrow">Ticket</p>
+      <h1>{{ loadedTicket ? loadedTicket.title : 'Ticket ' + id() }}</h1>
+    </div>
+
+    <a class="text-link" routerLink="/tickets">Back to tickets</a>
+  </div>
+
+  @if (isLoading()) {
+    <div class="panel loading-panel">Loading ticket...</div>
+  }
+
+  @if (loadError()) {
+    <p class="form-error">{{ loadError() }}</p>
+  }
+
+  @if (!isLoading() && loadedTicket) {
+    @if (updateError()) {
+      <p class="form-error">{{ updateError() }}</p>
+    }
+
+    <app-ticket-detail
+      [assigneeOptions]="users.hasValue() ? users.value() : []"
+      [canEdit]="canEdit()"
+      [ticket]="loadedTicket"
+      [updating]="updating()"
+      [usersUnavailableMessage]="usersMessage()"
+      (ticketChange)="changeTicket($event)"
+    />
+
+    <div class="panel comments-panel">
+      <div class="panel-heading">
+        <h2>Comments</h2>
+      </div>
+
+      <app-comment-list [comments]="comments.hasValue() ? comments.value() : []" />
+      <app-comment-form
+        #commentForm
+        [error]="commentError()"
+        [isSubmitting]="isCommenting()"
+        (commentSubmit)="addComment($event, commentForm)"
+      />
+    </div>
+
+    <div class="panel comments-panel">
+      <div class="panel-heading">
+        <h2>History</h2>
+      </div>
+
+      @if (auditError()) {
+        <p class="form-error">{{ auditError() }}</p>
+      } @else {
+        <app-audit-list [entries]="audit.hasValue() ? audit.value() : []" />
+      }
+    </div>
+  }
+</section>
