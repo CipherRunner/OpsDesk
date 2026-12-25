@@ -1,0 +1,42 @@
+<form class="panel form-panel" [formGroup]="form" (ngSubmit)="submit()">
+  <h2>New token</h2>
+
+  <label class="field">
+    Name
+    <input
+      formControlName="name"
+      maxlength="100"
+      placeholder="Where the token is used, e.g. Work laptop"
+      type="text"
+    />
+  </label>
+
+  <label class="field">
+    Permissions
+    <select formControlName="scope">
+      <option value="READ">Read only</option>
+      <option value="WRITE">Read and write</option>
+    </select>
+  </label>
+  @if (form.controls.scope.value === 'WRITE' && !writeEnabled()) {
+    <p class="helper-text">
+      Write tools are turned off on this server, so for now this token can only read.
+    </p>
+  }
+
+  <label class="field">
+    Expires in days (max {{ maxExpirationDays() }})
+    <input formControlName="days" min="1" type="number" [max]="maxExpirationDays()" />
+  </label>
+
+  @if (validationError()) {
+    <p class="form-error">{{ validationError() }}</p>
+  }
+  @if (error()) {
+    <p class="form-error">{{ error() }}</p>
+  }
+
+  <button class="primary-button form-action" [disabled]="isSubmitting()">
+    {{ isSubmitting() ? 'Creating...' : 'Create token' }}
+  </button>
+</form>

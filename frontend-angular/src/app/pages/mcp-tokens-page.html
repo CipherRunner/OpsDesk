@@ -1,0 +1,49 @@
+<!-- value() throws while the resource is in the error state, hence hasValue(). -->
+@let list = tokens.hasValue() ? tokens.value() : undefined;
+
+<section class="page">
+  <div class="page-header">
+    <p class="eyebrow">Integrations</p>
+    <h1>MCP tokens</h1>
+    <p class="helper-text">
+      Let an AI assistant work with tickets as you. A token works only for the MCP server and never
+      has more rights than your account.
+    </p>
+  </div>
+
+  @if (loadError()) {
+    <p class="form-error">{{ loadError() }}</p>
+  }
+
+  @if (created(); as token) {
+    <app-new-token-panel
+      [name]="token.details.name"
+      [token]="token.token"
+      (done)="created.set(null)"
+    />
+  } @else if (list) {
+    <!-- Hidden while a new token is on screen, so that a second one cannot replace it unsaved. -->
+    <app-mcp-token-form
+      [defaultExpirationDays]="list.defaultExpirationDays"
+      [error]="createError()"
+      [isSubmitting]="isCreating()"
+      [maxExpirationDays]="list.maxExpirationDays"
+      [writeEnabled]="list.writeEnabled"
+      (tokenSubmit)="create($event)"
+    />
+  }
+
+  @if (revokeError()) {
+    <p class="form-error">{{ revokeError() }}</p>
+  }
+
+  @if (list) {
+    <app-mcp-token-table
+      [isRevoking]="isRevoking()"
+      [tokens]="list.tokens"
+      (revoke)="revoke($event)"
+    />
+  } @else if (tokens.isLoading()) {
+    <div class="panel loading-panel">Loading tokens...</div>
+  }
+</section>
