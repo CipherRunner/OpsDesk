@@ -42,6 +42,14 @@ management:
   endpoint:
     health:
       show-details: never
+      # /actuator/health/liveness and /actuator/health/readiness for Kubernetes.
+      probes:
+        enabled: true
+      group:
+        # Without the database the app cannot serve requests. Liveness must not include it:
+        # restarting the backend does not repair PostgreSQL.
+        readiness:
+          include: readinessState,db
 
 opsdesk:
   demo-data:

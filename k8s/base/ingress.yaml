@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: opsdesk
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          # nginx does not proxy /mcp. The page /mcp-tokens is a different path element and
+          # belongs to the frontend.
+          - path: /mcp
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  name: http
+          # The frontend, whose nginx passes /api on to the backend.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http

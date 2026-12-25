@@ -1,5 +1,5 @@
 # OpsDesk 
-# Java 21 · Spring Boot 3 · React or Angular · PostgreSQL · Docker · GitHub Actions
+# Java 21 · Spring Boot 3 · React or Angular · PostgreSQL · Docker · Kubernetes · GitHub Actions
 
 
 [![Release](https://github.com/CipherRunner/OpsDesk/actions/workflows/release.yml/badge.svg)](https://github.com/CipherRunner/OpsDesk/actions/workflows/release.yml)
@@ -8,7 +8,7 @@
 
 ## Project Overview
 
-OpsDesk is a monolithic fullstack IT service desk application for managing support tickets in a small helpdesk workflow. The repository contains a Spring Boot backend, two interchangeable TypeScript frontends (React and Angular), PostgreSQL persistence, Docker Compose setup, automated tests, and GitHub Actions workflows.
+OpsDesk is a monolithic fullstack IT service desk application for managing support tickets in a small helpdesk workflow. The repository contains a Spring Boot backend, two interchangeable TypeScript frontends (React and Angular), PostgreSQL persistence, Docker Compose and local Kubernetes setups, automated tests, and GitHub Actions workflows.
 
 The application is intentionally kept as one project with these modules:
 
@@ -16,12 +16,35 @@ The application is intentionally kept as one project with these modules:
 - `frontend/` - React single-page application served by Vite in development and Nginx in Docker
 - `frontend-angular/` - Angular single-page application with the same features, served by the Angular CLI in development and Nginx in Docker
 - `e2e/` - Playwright tests that run unchanged against either frontend
+- `k8s/` - Kubernetes manifests for a local kind cluster
 
-Only one frontend runs at a time. You choose it on the first start:
+## Quick Start
+
+You need Docker and, on Windows, Git Bash. Kubernetes also needs [kind](https://kind.sigs.k8s.io/docs/user/quick-start/) and kubectl.
 
 ```bash
 ./start.sh
 ```
+
+The first start asks two questions and saves the answers:
+
+| Question | Choices |
+| --- | --- |
+| Compose or Kubernetes? | Compose runs at `http://localhost:3000`, Kubernetes at `http://localhost`. |
+| React or Angular? | Both frontends have the same features. Only one runs at a time. |
+
+Then sign in with a [demo user](#example-demo-users), for example `agent` / `agent12345`.
+
+To skip the questions, name the choice:
+
+| Command | Effect |
+| --- | --- |
+| `./start.sh` | Start with the saved choice. |
+| `./start.sh react` or `./start.sh angular` | Docker Compose with this frontend. |
+| `./start.sh k8s react` or `./start.sh k8s angular` | Kubernetes with this frontend. |
+| `./start.sh --choose` | Ask again. |
+
+From PowerShell, open Git Bash or run `& "C:\Program Files\Git\bin\bash.exe" start.sh`.
 
 ## Main Features
 
@@ -87,6 +110,7 @@ They differ in one visible way: React caches server data and retries failed read
 
 - Dockerfiles for the backend and both frontends
 - Docker Compose with PostgreSQL, the backend, and one frontend chosen by profile
+- Kubernetes manifests with Kustomize overlays for React and Angular, run locally in kind with Traefik as ingress controller
 - GitHub Actions for CI and image publishing
 
 ## Architecture Overview
@@ -94,9 +118,9 @@ They differ in one visible way: React caches server data and retries failed read
 ```mermaid
 flowchart LR
     Browser["Browser"] --> Frontend
-    subgraph Frontend["One frontend, chosen by Compose profile"]
-        React["React SPA<br/>profile: react"]
-        Angular["Angular SPA<br/>profile: angular"]
+    subgraph Frontend["One frontend, Nginx"]
+        React["React SPA"]
+        Angular["Angular SPA"]
     end
     Assistant["AI assistant<br/>MCP client"]
     subgraph Backend["Spring Boot backend"]
@@ -110,19 +134,33 @@ flowchart LR
     Services --> JPA["Spring Data JPA"]
     JPA --> Database[("PostgreSQL")]
     Backend --> Flyway["Flyway migrations"]
-    Start["start.sh"] --> Compose["Docker Compose"]
-    Compose --> Frontend
-    Compose --> Backend
-    Compose --> Database
-    CI["GitHub Actions"] --> BackendTests["Backend tests"]
-    CI --> FrontendChecks["Lint, tests, build<br/>React and Angular"]
-    CI --> E2E["Playwright<br/>React and Angular"]
-    CI --> Images["Docker images"]
+```
+
+The same containers run in Docker Compose and in Kubernetes. In Kubernetes all requests enter through one Ingress:
+
+```mermaid
+flowchart LR
+    Client["Browser or MCP client<br/>http://localhost"] --> Traefik
+    subgraph Cluster["kind cluster"]
+        Traefik["Traefik<br/>ingress controller"]
+        subgraph Namespace["Namespace opsdesk"]
+            FrontendPod["Deployment frontend<br/>React or Angular overlay"]
+            BackendPod["Deployment backend<br/>1 replica"]
+            Postgres["StatefulSet postgres"]
+            Volume[("Persistent volume")]
+        end
+    end
+    Traefik -->|"/"| FrontendPod
+    Traefik -->|"/mcp"| BackendPod
+    FrontendPod -->|"/api"| BackendPod
+    BackendPod --> Postgres
+    Postgres --> Volume
 ```
 
 ## Roadmap
 - [x] Docker Compose + CI pipeline
-- [ ] Kubernetes (raw manifests, kind → AKS)
+- [x] Kubernetes in a local kind cluster (plain manifests, Kustomize)
+- [ ] Kubernetes on Azure (AKS)
 - [ ] Terraform (Azure AKS + Managed PostgreSQL)
 - [ ] Full CI/CD pipeline (auto-deploy on push)
 - [ ] Monitoring (Prometheus · Grafana · Loki)
@@ -152,6 +190,13 @@ OpsDesk/
   e2e/
     tests/
     playwright.config.ts
+  k8s/
+    base/
+    overlays/react/
+    overlays/angular/
+    ingress-controller/
+    kind-config.yaml
+    smoke-test.sh
   docs/
   .github/workflows/
     ci.yml
@@ -226,17 +271,7 @@ Both dev servers proxy `/api` requests to `http://localhost:8080`.
 
 ## Docker Setup
 
-`start.sh` builds and starts the stack in Git Bash on Windows and on Linux:
-
-| Command | Effect |
-| --- | --- |
-| `./start.sh` | Start with the saved frontend. Asks "React or Angular?" on the first run. |
-| `./start.sh react` or `./start.sh angular` | Start with this frontend without asking, and save the choice. |
-| `./start.sh --choose` | Ask again. |
-
-From PowerShell, open Git Bash or run `& "C:\Program Files\Git\bin\bash.exe" start.sh`.
-
-The stack starts:
+`./start.sh compose` builds and starts the stack with the saved frontend; `./start.sh react` and `./start.sh angular` name it. The stack consists of:
 
 - PostgreSQL database
 - Backend API on `http://localhost:8080`
@@ -270,9 +305,39 @@ Supported Compose variables from `.env.example`:
 
 The frontend container proxies `/api` to the backend container. Docker Compose enables demo data with `OPS_DESK_DEMO_DATA_ENABLED=true`.
 
+## Kubernetes Setup
+
+`./start.sh k8s react` or `./start.sh k8s angular` starts OpsDesk in a local [kind](https://kind.sigs.k8s.io) cluster at `http://localhost`. Port 80 must be free. The cluster runs Kubernetes 1.35, so use kubectl 1.34 to 1.36.
+
+The script:
+
+1. builds the backend and frontend images locally,
+2. creates the cluster `opsdesk` if it does not exist,
+3. creates `k8s/base/secret.env` with random values if it does not exist,
+4. loads the images into the cluster, without a registry,
+5. applies the manifests and waits until everything is ready.
+
+**Manifests.** `k8s/base` contains everything except the choice of the frontend. The overlays `react` and `angular` differ only in the frontend image. Settings such as `OPS_DESK_MCP_WRITE_ENABLED` are in `k8s/base/kustomization.yaml`; the `.env` file applies to Compose only.
+
+**Secrets.** `secret.env` is not under version control; `secret.env.example` shows its format. Keep the file as long as the cluster exists: PostgreSQL keeps the password its volume was created with.
+
+**One backend replica.** MCP sessions are kept in memory, so a second pod would not know them. For the same reason MCP clients have to open a new session after the backend restarts, which every `./start.sh k8s` causes.
+
+**Do not run both stacks at once.** Browsers share cookies between all ports of `localhost`, so signing in to one stack ends the session in the other.
+
+Useful commands:
+
+```bash
+kubectl --context kind-opsdesk -n opsdesk get pods
+kubectl --context kind-opsdesk -n opsdesk logs deployment/backend
+./k8s/smoke-test.sh react                 # check the running cluster
+docker stop opsdesk-control-plane         # stop, keep the data
+kind delete cluster --name opsdesk        # delete the cluster and its data
+```
+
 ## Deployment Preparation
 
-Deployment preparation notes are documented in [docs/deployment.md](docs/deployment.md). The repository includes `docker-compose.prod.yml` as a minimal production-like reference for a single Docker host, but OpsDesk is not currently deployed by this repository.
+Deployment preparation notes are documented in [docs/deployment.md](docs/deployment.md). The repository includes `docker-compose.prod.yml` as a minimal production-like reference for a single Docker host, but OpsDesk is not currently deployed by this repository. The Kubernetes manifests are meant for local use only: plain HTTP and demo users.
 
 For production-like runs, provide secrets such as `POSTGRES_PASSWORD` and `OPS_DESK_JWT_SECRET` through the deployment environment or an untracked env file. Do not commit real secrets, registry credentials, or cloud credentials.
 
@@ -312,6 +377,8 @@ The API uses `/api` as its main prefix. Authenticated requests should send the J
 | `POST` | `/api/tickets/{id}/comments` | Add a comment visible to the current user. |
 | `GET` | `/api/tickets/{id}/audit` | List audit entries visible to the current user. |
 | `GET` | `/actuator/health` | Public health endpoint. |
+| `GET` | `/actuator/health/liveness` | Public liveness probe. Does not check the database. |
+| `GET` | `/actuator/health/readiness` | Public readiness probe. Checks the database. |
 | `GET` | `/actuator/info` | Public info endpoint. |
 | `GET` | `/api/mcp-tokens` | Own MCP tokens, without the token or its hash. |
 | `POST` | `/api/mcp-tokens` | Create an MCP token. The full value is returned only here. |
@@ -331,7 +398,7 @@ Ticket priorities: `LOW`, `MEDIUM`, `HIGH`, `URGENT`.
 
 ## MCP Server
 
-The backend includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can work with tickets. It uses the Streamable HTTP transport at `http://localhost:8080/mcp` and goes through the same services, access rules, and audit trail as the REST API: the assistant sees and changes only what the signed-in user may.
+The backend includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can work with tickets. It uses the Streamable HTTP transport at `http://localhost:8080/mcp`, or `http://localhost/mcp` in Kubernetes, and goes through the same services, access rules, and audit trail as the REST API: the assistant sees and changes only what the signed-in user may.
 
 | Tool | Available | Purpose |
 | --- | --- | --- |
@@ -342,7 +409,7 @@ The backend includes a [Model Context Protocol](https://modelcontextprotocol.io)
 | `add_comment` | write mode | Comment on a visible ticket. |
 | `update_ticket` | write mode | Change status, priority, and assignee in one all-or-nothing call. Admins and agents only. |
 
-**Enable it.** The read-only tools are on by default; `OPS_DESK_MCP_ENABLED=false` turns the server off. To register the write tools, start the backend with `OPS_DESK_MCP_WRITE_ENABLED=true` (property `opsdesk.mcp.write-enabled`). Docker Compose passes this variable through.
+**Enable it.** The read-only tools are on by default; `OPS_DESK_MCP_ENABLED=false` turns the server off. To register the write tools, start the backend with `OPS_DESK_MCP_WRITE_ENABLED=true` (property `opsdesk.mcp.write-enabled`). Docker Compose passes this variable through; for Kubernetes change it in `k8s/base/kustomization.yaml`.
 
 **Create a token.** Sign in to the web interface, open **MCP tokens**, and choose a name, permissions, and a lifetime (30 days by default, 90 at most). The full token starts with `opsdesk_mcp_` and is shown once, right after creation: copy it into the `OPSDESK_TOKEN` environment variable of the client.
 
@@ -411,16 +478,7 @@ npx playwright install chromium
 npm test
 ```
 
-Set `BASE_URL` if the frontend is not at `http://localhost:3000`.
-
-## Getting Started
-```bash
-./start.sh
-```
-
-App available at: http://localhost:3000/login
-
-Backend health check: http://localhost:8080/actuator/health
+Set `BASE_URL` if the frontend is not at `http://localhost:3000`, for example `BASE_URL=http://localhost npm test` for Kubernetes.
 
 ## CI/CD
 
@@ -429,6 +487,7 @@ GitHub Actions is configured in .github/workflows/ci.yml and runs on push and pu
 - Backend tests: Java 21 (Temurin) with cached Maven dependencies runs `./mvnw -B test`. Testcontainers starts PostgreSQL.
 - Frontend checks: lint, tests, and build on Node.js 24, once for React and once for Angular.
 - End-to-end tests: start the stack with `./start.sh react` and `./start.sh angular` and run the same Playwright suite against each.
+- Kubernetes smoke test: start a kind cluster with `./start.sh k8s react` and `./start.sh k8s angular` and check each with `k8s/smoke-test.sh`: login, session, tickets, `/mcp`, and data after a PostgreSQL restart.
 - Docker build: builds the backend image and both frontend images without publishing them.
 
 A separate .github/workflows/release.yml publishes Docker images on every push to main (or manually via workflow_dispatch). It builds and pushes three images to GitHub Container Registry: `ghcr.io/<owner>/opsdesk-backend`, `ghcr.io/<owner>/opsdesk-frontend` (React), and `ghcr.io/<owner>/opsdesk-frontend-angular`, tagging each image with the commit SHA (sha-<short-sha>) as well as a floating latest tag. Build layers are cached per image via GitHub Actions cache (type=gha) to keep subsequent builds fast.

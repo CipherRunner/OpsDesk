@@ -20,6 +20,7 @@ The goal is not to use the maximum number of technologies. The goal is to build 
 - Angular with the Angular CLI
 - Playwright
 - Docker Compose
+- Kubernetes, locally with kind and Kustomize
 - GitHub Actions
 
 ## Architecture Rules
@@ -90,6 +91,15 @@ Angular:
 - Use standalone components, signals, reactive forms, and lazy routes.
 - Read data with `httpResource` and change it with `HttpClient`.
 - Do not add NgRx or a UI library.
+
+## Kubernetes Rules
+
+- Docker Compose and Kubernetes must both keep working. Add a new setting to both unless its default fits.
+- Use plain manifests and Kustomize. Do not add Helm.
+- Keep everything shared in `k8s/base`. The overlays only choose the frontend image.
+- Run one backend replica as long as MCP sessions are kept in memory.
+- Liveness must not depend on the database.
+- `./start.sh k8s` and `k8s/smoke-test.sh` must pass for both overlays.
 
 ## End-to-End Tests
 

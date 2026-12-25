@@ -126,6 +126,44 @@ jobs:
           path: e2e/playwright-report
           if-no-files-found: ignore
 
+  kubernetes:
+    name: Kubernetes smoke test (${{ matrix.frontend }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        frontend: [react, angular]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # start.sh creates the cluster. kubectl must be within one minor version of the cluster,
+      # see k8s/kind-config.yaml.
+      - name: Install kind and kubectl
+        uses: helm/kind-action@v1
+        with:
+          install_only: true
+          version: v0.33.0
+          kubectl_version: v1.35.12
+
+      # Second attempt for the same reason as in the end-to-end tests.
+      - name: Start the cluster
+        run: ./start.sh k8s ${{ matrix.frontend }} || { sleep 15; ./start.sh k8s ${{ matrix.frontend }}; }
+
+      - name: Run smoke test
+        run: ./k8s/smoke-test.sh ${{ matrix.frontend }}
+
+      - name: Show cluster state and logs
+        if: failure()
+        run: |
+          kubectl get pods --all-namespaces
+          kubectl describe pods --namespace opsdesk
+          for app in postgres backend frontend; do
+            kubectl logs --namespace opsdesk --selector app=$app --all-containers --prefix --tail=200 || true
+          done
+          kubectl logs --namespace traefik --selector app=traefik --tail=200
+
   docker:
     name: Docker build (${{ matrix.service }})
     runs-on: ubuntu-latest

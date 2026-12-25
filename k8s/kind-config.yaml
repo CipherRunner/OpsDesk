@@ -1,0 +1,13 @@
+# Local cluster: one node, reachable at http://localhost.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: opsdesk
+nodes:
+  - role: control-plane
+    # Kubernetes 1.35 works with kubectl 1.34 to 1.36.
+    image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+    extraPortMappings:
+      # NodePort of the ingress controller. Only this computer can connect.
+      - containerPort: 30080
+        hostPort: 80
+        listenAddress: 127.0.0.1
