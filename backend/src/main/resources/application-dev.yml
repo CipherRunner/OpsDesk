@@ -21,3 +21,6 @@ opsdesk:
     jwt:
       # Local development only. Never reuse this value outside the dev profile.
       secret: ${OPS_DESK_JWT_SECRET:dev-only-change-this-jwt-secret-for-opsdesk-local}
+    refresh-token:
+      # Local runs use plain HTTP.
+      cookie-secure: ${OPS_DESK_REFRESH_COOKIE_SECURE:false}

@@ -38,7 +38,7 @@ public class JwtService {
 	public JwtService(
 			ObjectMapper objectMapper,
 			@Value("${opsdesk.security.jwt.secret:}") String secret,
-			@Value("${opsdesk.security.jwt.expiration:PT2H}") Duration expiration
+			@Value("${opsdesk.security.jwt.expiration:PT15M}") Duration expiration
 	) {
 		this.objectMapper = objectMapper;
 		this.secret = requireStrongSecret(secret);

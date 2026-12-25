@@ -1,4 +1,4 @@
-import { http } from './http'
+import { cookieRequestConfig, http, refreshSession, withAuthLock } from './http'
 
 export type CurrentUserRole = 'ADMIN' | 'AGENT' | 'REQUESTER'
 
@@ -19,13 +19,17 @@ export type AuthResponse = {
 }
 
 export async function login(request: LoginRequest): Promise<AuthResponse> {
-  const response = await http.post<AuthResponse>('/auth/login', request)
+  const response = await withAuthLock(() => http.post<AuthResponse>('/auth/login', request))
 
   return response.data
 }
 
-export async function getCurrentUser(): Promise<CurrentUser> {
-  const response = await http.get<CurrentUser>('/me')
+/** Signs in again with the refresh cookie, if the browser still has a valid one. */
+export async function restoreSession(): Promise<void> {
+  await refreshSession()
+}
 
-  return response.data
+/** Revokes the refresh token on the server; only the server can remove its HttpOnly cookie. */
+export async function logout(): Promise<void> {
+  await withAuthLock(() => http.post('/auth/logout', null, cookieRequestConfig))
 }
