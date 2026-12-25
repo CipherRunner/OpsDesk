@@ -27,7 +27,10 @@ abstract class McpIntegrationTestBase extends IntegrationTestBase {
 	}
 
 	protected McpSession openSession(String username) throws Exception {
-		String token = login(username);
+		return openSessionWithToken(login(username));
+	}
+
+	protected McpSession openSessionWithToken(String token) throws Exception {
 		MvcResult result = mockMvc.perform(mcpPost(initializeRequest())
 						.header(HttpHeaders.AUTHORIZATION, bearer(token)))
 				.andExpect(status().isOk())
@@ -64,6 +67,21 @@ abstract class McpIntegrationTestBase extends IntegrationTestBase {
 
 	protected JsonNode send(McpSession session, String method, Map<String, Object> params) throws Exception {
 		return readEvent(perform(session, method, params));
+	}
+
+	protected String createMcpToken(String username, String scope) throws Exception {
+		MvcResult result = mockMvc.perform(post("/api/mcp-tokens")
+						.header(HttpHeaders.AUTHORIZATION, bearer(login(username)))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(json(Map.of("name", "test", "scope", scope))))
+				.andExpect(status().isCreated())
+				.andReturn();
+		return objectMapper.readTree(result.getResponse().getContentAsString()).path("token").asText();
+	}
+
+	/** Any request in the session must be rejected before it reaches the MCP server. */
+	protected void assertUnauthorized(McpSession session) throws Exception {
+		mockMvc.perform(mcpPost(session, request("tools/list", Map.of()))).andExpect(status().isUnauthorized());
 	}
 
 	protected MvcResult perform(McpSession session, String method, Map<String, Object> params) throws Exception {
