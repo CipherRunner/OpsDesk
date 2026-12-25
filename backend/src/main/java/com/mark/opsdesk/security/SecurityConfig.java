@@ -59,7 +59,12 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/users/assignable").hasAnyRole("ADMIN", "AGENT")
 						.requestMatchers(HttpMethod.GET, "/api/users").hasRole("ADMIN")
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-						.requestMatchers("/actuator/health", "/actuator/info").permitAll()
+						.requestMatchers(
+								"/actuator/health",
+								"/actuator/health/liveness",
+								"/actuator/health/readiness",
+								"/actuator/info"
+						).permitAll()
 						.anyRequest().authenticated()
 				)
 				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
