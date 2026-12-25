@@ -1,11 +1,12 @@
 import type { FormEvent } from 'react'
 import { useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 
 type LoginLocationState = {
   from?: {
     pathname?: string
+    search?: string
   }
 }
 
@@ -14,18 +15,18 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const navigate = useNavigate()
   const location = useLocation()
   const { isLoading, user, login } = useAuth()
-  const redirectTo =
-    (location.state as LoginLocationState | null)?.from?.pathname ?? '/tickets'
+  const from = (location.state as LoginLocationState | null)?.from
+  const redirectTo = from?.pathname ? `${from.pathname}${from.search ?? ''}` : '/tickets'
 
   if (isLoading) {
     return null
   }
 
   if (user) {
-    return <Navigate to="/tickets" replace />
+    // Also runs right after a successful login, so this is the only redirect away from this page.
+    return <Navigate to={redirectTo} replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -35,7 +36,6 @@ export function LoginPage() {
 
     try {
       await login({ username, password })
-      navigate(redirectTo, { replace: true })
     } catch {
       setError('Invalid username or password.')
     } finally {
