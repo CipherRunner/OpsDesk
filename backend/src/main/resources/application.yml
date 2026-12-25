@@ -49,6 +49,10 @@ opsdesk:
   mcp:
     # Registers the MCP tools that change data. Off by default: read-only tools only.
     write-enabled: ${OPS_DESK_MCP_WRITE_ENABLED:false}
+    token:
+      # Whole days. The app refuses to start if the default exceeds the maximum.
+      default-expiration: ${OPS_DESK_MCP_TOKEN_DEFAULT_TTL:P30D}
+      max-expiration: ${OPS_DESK_MCP_TOKEN_MAX_TTL:P90D}
   security:
     jwt:
       # Required. No fallback on purpose: the app refuses to start without it.

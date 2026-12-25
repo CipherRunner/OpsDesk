@@ -30,6 +30,8 @@ services:
       # demo only
       OPS_DESK_DEMO_DATA_ENABLED: "true"
       OPS_DESK_MCP_WRITE_ENABLED: ${OPS_DESK_MCP_WRITE_ENABLED:-false}
+      OPS_DESK_MCP_TOKEN_DEFAULT_TTL: ${OPS_DESK_MCP_TOKEN_DEFAULT_TTL:-P30D}
+      OPS_DESK_MCP_TOKEN_MAX_TTL: ${OPS_DESK_MCP_TOKEN_MAX_TTL:-P90D}
     depends_on:
       postgres:
         condition: service_healthy
