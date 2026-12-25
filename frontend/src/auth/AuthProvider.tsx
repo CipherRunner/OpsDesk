@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   login as loginRequest,
   logout as logoutRequest,
@@ -12,13 +13,37 @@ import { clearSession, onSessionCleared, onSessionRefreshed, setToken } from './
 /**
  * Owns the signed-in user. Nothing is kept in browser storage: on startup the session is restored
  * with the refresh cookie, and every refresh returns the user as the server sees them now.
+ * Cached server data belongs to one user, so it is dropped when the session ends or changes hands.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<CurrentUser | null>(null)
+  const cacheOwnerId = useRef<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  useEffect(() => onSessionCleared(() => setUser(null)), [])
-  useEffect(() => onSessionRefreshed(setUser), [])
+  useEffect(
+    () =>
+      onSessionCleared(() => {
+        cacheOwnerId.current = null
+        queryClient.clear()
+        setUser(null)
+      }),
+    [queryClient],
+  )
+
+  useEffect(
+    () =>
+      onSessionRefreshed((refreshedUser) => {
+        // The refresh cookie is shared, so another tab may have signed in as someone else.
+        if (cacheOwnerId.current !== null && cacheOwnerId.current !== refreshedUser.id) {
+          void queryClient.resetQueries()
+        }
+
+        cacheOwnerId.current = refreshedUser.id
+        setUser(refreshedUser)
+      }),
+    [queryClient],
+  )
 
   useEffect(() => {
     let ignore = false
@@ -43,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await loginRequest(request)
 
     setToken(response.token)
+    cacheOwnerId.current = response.user.id
     setUser(response.user)
   }, [])
 

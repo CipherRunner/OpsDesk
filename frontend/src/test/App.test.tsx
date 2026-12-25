@@ -63,6 +63,10 @@ const baseTicket: Ticket = {
   allowedStatusTransitions: ['IN_PROGRESS', 'RESOLVED', 'CLOSED'],
 }
 
+function ticketPage(ticket: Ticket) {
+  return { content: [ticket], page: 0, size: 20, totalElements: 1, totalPages: 1 }
+}
+
 function renderApp(initialPath: string) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -174,6 +178,61 @@ describe('OpsDesk user flows', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(mockLogout).toHaveBeenCalledTimes(1)
     expect(getToken()).toBeNull()
+  })
+
+  it('does not show cached tickets to the next user after a logout', async () => {
+    const user = userEvent.setup()
+    signInAs('AGENT')
+    mockGetTickets.mockResolvedValue(ticketPage(baseTicket))
+
+    renderApp('/tickets')
+    expect(await screen.findByText(/VPN access broken/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Logout' }))
+
+    // The next user's own list never arrives, so only a leftover cache entry could be shown.
+    mockGetTickets.mockReturnValue(new Promise(() => {}))
+    mockLogin.mockResolvedValue({
+      token: 'other-token',
+      user: { id: 2, username: 'other', role: 'REQUESTER' },
+    })
+    await user.type(await screen.findByLabelText(/username/i), 'other')
+    await user.type(screen.getByLabelText(/password/i), 'secret')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(await screen.findByText('other · requester')).toBeInTheDocument()
+    expect(screen.queryByText(/VPN access broken/)).not.toBeInTheDocument()
+  })
+
+  it('reloads the data when a refresh returns another user', async () => {
+    signInAs('AGENT')
+    mockGetTickets.mockResolvedValue(ticketPage(baseTicket))
+
+    renderApp('/tickets')
+    expect(await screen.findByText(/VPN access broken/)).toBeInTheDocument()
+
+    // Someone else signed in from another tab, which shares the refresh cookie.
+    mockGetTickets.mockResolvedValue(ticketPage({ ...baseTicket, id: 9, title: 'Own ticket' }))
+    act(() => {
+      applyRefreshedSession('other-token', { id: 2, username: 'other', role: 'REQUESTER' })
+    })
+
+    expect(await screen.findByText(/Own ticket/)).toBeInTheDocument()
+    expect(screen.queryByText(/VPN access broken/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the loaded data when a refresh returns the same user', async () => {
+    signInAs('AGENT')
+    mockGetTickets.mockResolvedValue(ticketPage(baseTicket))
+
+    renderApp('/tickets')
+    expect(await screen.findByText(/VPN access broken/)).toBeInTheDocument()
+
+    act(() => {
+      applyRefreshedSession('next-token', { id: 1, username: 'tester', role: 'AGENT' })
+    })
+
+    expect(screen.getByText(/VPN access broken/)).toBeInTheDocument()
+    expect(mockGetTickets).toHaveBeenCalledTimes(1)
   })
 
   it('stays signed in and says so when the server cannot be told about the logout', async () => {
