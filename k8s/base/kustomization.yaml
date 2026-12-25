@@ -1,0 +1,38 @@
+# Everything except the choice of the frontend image, see ../overlays.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: opsdesk
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - backend.yaml
+  - frontend.yaml
+  - ingress.yaml
+
+images:
+  - name: opsdesk-backend
+    newTag: local
+
+# The generated names contain a hash of the content, so a changed value restarts the pods.
+configMapGenerator:
+  - name: postgres-config
+    literals:
+      - POSTGRES_DB=opsdesk
+      - POSTGRES_USER=opsdesk
+  - name: backend-config
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/opsdesk
+      # Local cluster: plain HTTP on localhost. Must be true behind HTTPS.
+      - OPS_DESK_REFRESH_COOKIE_SECURE=false
+      # Demo only.
+      - OPS_DESK_DEMO_DATA_ENABLED=true
+      - OPS_DESK_MCP_WRITE_ENABLED=false
+      # The JVM uses only 25% of the memory limit for the heap by default.
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=60
+
+secretGenerator:
+  - name: opsdesk-secret
+    envs:
+      # Not under version control. Copy secret.env.example.
+      - secret.env

@@ -17,6 +17,7 @@ coverage/
 .env
 .env.*
 !.env.example
+k8s/base/secret.env
 
 # IDEs
 .idea/
