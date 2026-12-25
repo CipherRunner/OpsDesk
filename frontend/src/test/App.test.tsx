@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -324,12 +324,15 @@ describe('OpsDesk user flows', () => {
     expect(await screen.findByRole('heading', { name: 'Tickets' })).toBeInTheDocument()
     expect(screen.getByLabelText(/status/i)).toHaveValue('RESOLVED')
     expect(screen.getByLabelText(/priority/i)).toHaveValue('')
-    expect(mockGetTickets).toHaveBeenCalledWith({
-      priority: undefined,
-      status: 'RESOLVED',
-      page: 0,
-      size: 20,
-    })
+    // The heading is there before the request is sent.
+    await waitFor(() =>
+      expect(mockGetTickets).toHaveBeenCalledWith({
+        priority: undefined,
+        status: 'RESOLVED',
+        page: 0,
+        size: 20,
+      }),
+    )
 
     await user.selectOptions(screen.getByLabelText(/priority/i), 'HIGH')
 
