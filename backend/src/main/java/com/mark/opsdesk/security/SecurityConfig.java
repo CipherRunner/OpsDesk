@@ -2,6 +2,7 @@ package com.mark.opsdesk.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mark.opsdesk.common.error.ApiErrorResponse;
+import com.mark.opsdesk.mcp.token.McpTokenAuthenticationFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -24,10 +25,16 @@ import java.io.IOException;
 public class SecurityConfig {
 
 	private final JwtAuthenticationFilter jwtAuthenticationFilter;
+	private final McpTokenAuthenticationFilter mcpTokenAuthenticationFilter;
 	private final ObjectMapper objectMapper;
 
-	public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter, ObjectMapper objectMapper) {
+	public SecurityConfig(
+			JwtAuthenticationFilter jwtAuthenticationFilter,
+			McpTokenAuthenticationFilter mcpTokenAuthenticationFilter,
+			ObjectMapper objectMapper
+	) {
 		this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+		this.mcpTokenAuthenticationFilter = mcpTokenAuthenticationFilter;
 		this.objectMapper = objectMapper;
 	}
 
@@ -56,6 +63,7 @@ public class SecurityConfig {
 						.anyRequest().authenticated()
 				)
 				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+				.addFilterBefore(mcpTokenAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
 				.build();
 	}
 

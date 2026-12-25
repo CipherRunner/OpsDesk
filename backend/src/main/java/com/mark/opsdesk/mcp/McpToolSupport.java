@@ -2,9 +2,13 @@ package com.mark.opsdesk.mcp;
 
 import com.mark.opsdesk.common.exception.ApplicationException;
 import com.mark.opsdesk.common.exception.BadRequestException;
+import com.mark.opsdesk.common.exception.ForbiddenException;
+import com.mark.opsdesk.mcp.token.McpTokenAuthentication;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.util.function.Supplier;
@@ -36,6 +40,17 @@ class McpToolSupport {
 			// No cause on purpose: the library would report the cause's message to the client.
 			throw new IllegalStateException("An unexpected error occurred");
 		}
+	}
+
+	/** For tools that change data: an MCP token must have WRITE scope. A JWT has no scope to check. */
+	<T> T callWrite(String toolName, Supplier<T> action) {
+		return call(toolName, () -> {
+			Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+			if (authentication instanceof McpTokenAuthentication token && !token.canWrite()) {
+				throw new ForbiddenException("This MCP token is read-only");
+			}
+			return action.get();
+		});
 	}
 
 	<T> T validated(T request) {
