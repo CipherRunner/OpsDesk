@@ -3,14 +3,15 @@ import { useAuth } from './useAuth'
 
 export function ProtectedRoute() {
   const location = useLocation()
-  const { isLoading, user } = useAuth()
+  const { hasLoggedOut, isLoading, user } = useAuth()
 
   if (isLoading) {
     return null
   }
 
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location }} />
+    // After a logout the next user may be someone else, who starts on the default page.
+    return <Navigate to="/login" replace state={hasLoggedOut ? null : { from: location }} />
   }
 
   return <Outlet />

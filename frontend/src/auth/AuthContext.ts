@@ -5,6 +5,8 @@ export type AuthContextValue = {
   /** True until the startup attempt to restore the session has finished. */
   isLoading: boolean
   user: CurrentUser | null
+  /** True after a deliberate logout, as opposed to a session that ran out. */
+  hasLoggedOut: boolean
   canEditTickets: boolean
   login: (request: LoginRequest) => Promise<void>
   /** Rejects, keeping the user signed in, if the server could not be told. */

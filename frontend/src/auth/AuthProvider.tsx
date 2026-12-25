@@ -20,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null)
   const cacheOwnerId = useRef<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [hasLoggedOut, setHasLoggedOut] = useState(false)
 
   useEffect(
     () =>
@@ -70,10 +71,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(response.token)
     cacheOwnerId.current = response.user.id
     setUser(response.user)
+    setHasLoggedOut(false)
   }, [])
 
   const logout = useCallback(async () => {
     await logoutRequest()
+    setHasLoggedOut(true)
     clearSession()
   }, [])
 
@@ -81,11 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       isLoading,
       user,
+      hasLoggedOut,
       canEditTickets: user?.role === 'ADMIN' || user?.role === 'AGENT',
       login,
       logout,
     }),
-    [isLoading, login, logout, user],
+    [hasLoggedOut, isLoading, login, logout, user],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

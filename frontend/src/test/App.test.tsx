@@ -137,6 +137,40 @@ describe('OpsDesk user flows', () => {
     expect(await screen.findByRole('heading', { name: 'Tickets' })).toBeInTheDocument()
   })
 
+  it('returns to the page that was requested before the login', async () => {
+    const user = userEvent.setup()
+    mockLogin.mockResolvedValue({
+      token: 'session-token',
+      user: { id: 1, username: 'agent', role: 'AGENT' },
+    })
+
+    renderApp('/tickets/7')
+    await user.type(await screen.findByLabelText(/username/i), 'agent')
+    await user.type(screen.getByLabelText(/password/i), 'secret')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'VPN access broken' }),
+    ).toBeInTheDocument()
+  })
+
+  it('starts the next user on the ticket list after a logout', async () => {
+    const user = userEvent.setup()
+    signInAs('AGENT')
+    mockLogin.mockResolvedValue({
+      token: 'other-token',
+      user: { id: 2, username: 'other', role: 'REQUESTER' },
+    })
+
+    renderApp('/tickets/7')
+    await user.click(await screen.findByRole('button', { name: 'Logout' }))
+    await user.type(await screen.findByLabelText(/username/i), 'other')
+    await user.type(screen.getByLabelText(/password/i), 'secret')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tickets' })).toBeInTheDocument()
+  })
+
   it('returns to the login page when the session is cleared', async () => {
     signInAs()
 
