@@ -339,6 +339,30 @@ h2 {
   text-decoration: underline;
 }
 
+.danger-link {
+  color: var(--danger);
+}
+
+.token-panel {
+  border-color: var(--accent);
+}
+
+.field .token-value {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.token-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ticket-table .token-name {
+  min-width: 140px;
+  overflow-wrap: anywhere;
+}
+
 .badge-row {
   display: flex;
   flex-wrap: wrap;
