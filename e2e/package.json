@@ -1,0 +1,13 @@
+{
+  "name": "opsdesk-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "typescript": "~6.0.2"
+  }
+}

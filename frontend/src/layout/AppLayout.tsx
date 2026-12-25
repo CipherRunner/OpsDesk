@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 
 const navItems = [
@@ -8,7 +8,6 @@ const navItems = [
 ]
 
 export function AppLayout() {
-  const navigate = useNavigate()
   const { user, logout } = useAuth()
 
   const [logoutError, setLogoutError] = useState('')
@@ -20,10 +19,7 @@ export function AppLayout() {
       await logout()
     } catch {
       setLogoutError('Could not sign out. Check your connection and try again.')
-      return
     }
-
-    navigate('/login', { replace: true })
   }
 
   return (
@@ -61,7 +57,9 @@ export function AppLayout() {
       </aside>
 
       <main className="main-content">
-        <Outlet />
+        {/* A new key remounts the page if another tab signs in as someone else, so that nothing on
+            screen, such as a newly created token, outlives its owner. */}
+        <Outlet key={user?.id} />
       </main>
     </div>
   )

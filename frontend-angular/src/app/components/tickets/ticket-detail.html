@@ -1,0 +1,102 @@
+<div class="panel ticket-detail">
+  <div class="ticket-detail-heading">
+    <div>
+      <p class="eyebrow">Ticket #{{ ticket().id }}</p>
+      <h2>{{ ticket().title }}</h2>
+    </div>
+    <div class="badge-row">
+      <app-ticket-status-badge [status]="ticket().status" />
+      <app-priority-badge [priority]="ticket().priority" />
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    @if (canEdit()) {
+      <label class="field">
+        Status
+        <select #statusSelect [disabled]="updating().status" (change)="changeStatus(statusSelect)">
+          @for (option of statusOptions(); track option) {
+            <option [value]="option" [selected]="option === ticket().status">
+              {{ option | enumLabel }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        Priority
+        <select
+          #prioritySelect
+          [disabled]="updating().priority"
+          (change)="changePriority(prioritySelect)"
+        >
+          @for (option of priorities; track option) {
+            <option [value]="option" [selected]="option === ticket().priority">
+              {{ option | enumLabel }}
+            </option>
+          }
+        </select>
+      </label>
+    } @else {
+      <div class="field">
+        Status
+        <span class="readonly-field">{{ ticket().status | enumLabel }}</span>
+      </div>
+
+      <div class="field">
+        Priority
+        <span class="readonly-field">{{ ticket().priority | enumLabel }}</span>
+      </div>
+    }
+
+    @if (canEdit() && assigneeOptions().length > 0) {
+      <label class="field">
+        Assignee
+        <select
+          #assigneeSelect
+          [disabled]="updating().assignee"
+          (change)="changeAssignee(assigneeSelect)"
+        >
+          <option disabled value="" [selected]="!ticket().assignedTo">Select assignee</option>
+          @if (ticket().assignedTo && !isAssigneeListed()) {
+            <option selected [value]="ticket().assignedTo">{{ ticket().assignedTo }}</option>
+          }
+          @for (user of assigneeOptions(); track user.id) {
+            <option [value]="user.username" [selected]="user.username === ticket().assignedTo">
+              {{ user.username }} ({{ user.role | enumLabel }})
+            </option>
+          }
+        </select>
+      </label>
+    } @else {
+      <div class="field">
+        Assignee
+        <span class="readonly-field">{{ ticket().assignedTo ?? 'Unassigned' }}</span>
+      </div>
+    }
+
+    <div class="detail-item">
+      <span>Created by</span>
+      <strong>{{ ticket().createdBy }}</strong>
+    </div>
+
+    <div class="detail-item">
+      <span>Created</span>
+      <strong>{{ ticket().createdAt | dateTime }}</strong>
+    </div>
+
+    <div class="detail-item">
+      <span>Updated</span>
+      <strong>{{ ticket().updatedAt | dateTime }}</strong>
+    </div>
+  </div>
+
+  @if (usersUnavailableMessage()) {
+    <p class="helper-text">{{ usersUnavailableMessage() }}</p>
+  }
+
+  <div class="description-block">
+    <h3>Description</h3>
+    <p>{{ ticket().description }}</p>
+  </div>
+</div>

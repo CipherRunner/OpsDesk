@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -135,6 +135,40 @@ describe('OpsDesk user flows', () => {
     expect(getToken()).toBe('session-token')
     expect(localStorage).toHaveLength(0)
     expect(await screen.findByRole('heading', { name: 'Tickets' })).toBeInTheDocument()
+  })
+
+  it('returns to the page that was requested before the login', async () => {
+    const user = userEvent.setup()
+    mockLogin.mockResolvedValue({
+      token: 'session-token',
+      user: { id: 1, username: 'agent', role: 'AGENT' },
+    })
+
+    renderApp('/tickets/7')
+    await user.type(await screen.findByLabelText(/username/i), 'agent')
+    await user.type(screen.getByLabelText(/password/i), 'secret')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'VPN access broken' }),
+    ).toBeInTheDocument()
+  })
+
+  it('starts the next user on the ticket list after a logout', async () => {
+    const user = userEvent.setup()
+    signInAs('AGENT')
+    mockLogin.mockResolvedValue({
+      token: 'other-token',
+      user: { id: 2, username: 'other', role: 'REQUESTER' },
+    })
+
+    renderApp('/tickets/7')
+    await user.click(await screen.findByRole('button', { name: 'Logout' }))
+    await user.type(await screen.findByLabelText(/username/i), 'other')
+    await user.type(screen.getByLabelText(/password/i), 'secret')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tickets' })).toBeInTheDocument()
   })
 
   it('returns to the login page when the session is cleared', async () => {
@@ -290,12 +324,15 @@ describe('OpsDesk user flows', () => {
     expect(await screen.findByRole('heading', { name: 'Tickets' })).toBeInTheDocument()
     expect(screen.getByLabelText(/status/i)).toHaveValue('RESOLVED')
     expect(screen.getByLabelText(/priority/i)).toHaveValue('')
-    expect(mockGetTickets).toHaveBeenCalledWith({
-      priority: undefined,
-      status: 'RESOLVED',
-      page: 0,
-      size: 20,
-    })
+    // The heading is there before the request is sent.
+    await waitFor(() =>
+      expect(mockGetTickets).toHaveBeenCalledWith({
+        priority: undefined,
+        status: 'RESOLVED',
+        page: 0,
+        size: 20,
+      }),
+    )
 
     await user.selectOptions(screen.getByLabelText(/priority/i), 'HIGH')
 

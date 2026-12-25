@@ -6,12 +6,31 @@ OpsDesk is not currently deployed by this repository. This document captures the
 
 - Run PostgreSQL 16 as the persistent database.
 - Run the backend as a Spring Boot container listening on port `8080`.
-- Run the frontend as an unprivileged Nginx container listening on port `8080`.
+- Run one frontend, React or Angular, as an unprivileged Nginx container listening on port `8080`. Both have the same features and need the same configuration.
 - Let the frontend proxy `/api` requests to the backend service.
 - Let Flyway run database migrations during backend startup.
 - Keep demo data disabled for production-like environments.
 
 The provided `docker-compose.prod.yml` is intended as a simple production-like reference for a single Docker host. It builds local images and does not push anything to a registry.
+
+## Choosing the Frontend
+
+`docker-compose.prod.yml` uses the same profiles as the local stack: `react` starts the `frontend` service and `angular` starts `frontend-angular`. Set the profile through `COMPOSE_PROFILES`; without it every Compose command stops with an error. `start.sh` is meant for the local stack only.
+
+```bash
+COMPOSE_PROFILES=angular docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Both frontends publish `FRONTEND_PORT`, so remove the running one before switching. The database volume is not affected:
+
+```bash
+COMPOSE_PROFILES=react docker compose -f docker-compose.prod.yml rm --stop --force frontend
+COMPOSE_PROFILES=angular docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Compose also reads a `.env` file in the project directory, including a choice saved there by `start.sh`. A variable set in the environment takes precedence.
+
+The release workflow publishes one image per frontend: `opsdesk-frontend` (React) and `opsdesk-frontend-angular`.
 
 ## Required Environment Variables
 
@@ -19,6 +38,7 @@ For `docker-compose.prod.yml`, set these values outside the repository before ru
 
 | Variable | Required | Notes |
 | --- | --- | --- |
+| `COMPOSE_PROFILES` | Yes | Frontend to run: `react` or `angular`. A misspelled value starts the stack without a frontend. |
 | `POSTGRES_PASSWORD` | Yes | Secret password for PostgreSQL and the backend datasource. |
 | `OPS_DESK_JWT_SECRET` | Yes | Secret used to sign JWTs. Use a long random value and do not use the development fallback. |
 | `OPS_DESK_ACCESS_TOKEN_TTL` | No | Access token lifetime as an ISO-8601 duration. Defaults to `PT15M`. |
@@ -63,15 +83,18 @@ If the backend is deployed outside Compose, provide the equivalent Spring dataso
 Validate the default local Compose file:
 
 ```bash
-docker compose config
+COMPOSE_PROFILES=react docker compose config
+COMPOSE_PROFILES=angular docker compose config
 ```
 
 Validate the production-like Compose file with temporary local values:
 
 ```powershell
+$env:COMPOSE_PROFILES = 'angular'
 $env:POSTGRES_PASSWORD = '<local-validation-only>'
 $env:OPS_DESK_JWT_SECRET = '<local-validation-only-long-random-string>'
 docker compose -f docker-compose.prod.yml config
+Remove-Item Env:\COMPOSE_PROFILES
 Remove-Item Env:\POSTGRES_PASSWORD
 Remove-Item Env:\OPS_DESK_JWT_SECRET
 ```
@@ -83,7 +106,18 @@ cd backend
 .\mvnw.cmd test
 
 cd ..\frontend
+npm ci
+npm run lint
+npm test
+npm run build
+
+cd ..\frontend-angular
+npm ci
+npm run lint
+npm test
 npm run build
 ```
+
+The end-to-end tests are described in the [README](../README.md#test-execution-commands).
 
 On Unix-like shells, run the Maven wrapper as `./mvnw test` from `backend/`.

@@ -15,9 +15,10 @@ The goal is not to use the maximum number of technologies. The goal is to build 
 - Maven
 - PostgreSQL
 - Flyway
-- React
 - TypeScript
-- Vite
+- React with Vite
+- Angular with the Angular CLI
+- Playwright
 - Docker Compose
 - GitHub Actions
 
@@ -69,12 +70,31 @@ com.mark.opsdesk
 
 ## Frontend Rules
 
-- Use React with TypeScript.
+- There are two frontends with the same features: React in `frontend/` and Angular in `frontend-angular/`. Only one of them is deployed at a time.
+- Implement every user-facing change in both, with the same routes, texts, and behaviour.
+- Apply style changes to both `frontend/src/index.css` and `frontend-angular/src/styles.css`.
+- Use TypeScript in both.
 - Keep API calls in a dedicated client layer.
 - Keep route-level pages separate from reusable components.
 - Do not hardcode backend URLs outside the API client configuration.
 - Keep UI practical and service-desk focused.
 - Avoid over-designed marketing layouts.
+- Keep the access token in memory only. Show a new MCP token once and keep it in component state.
+
+React:
+
+- Load server data through TanStack Query hooks in `src/queries`.
+
+Angular:
+
+- Use standalone components, signals, reactive forms, and lazy routes.
+- Read data with `httpResource` and change it with `HttpClient`.
+- Do not add NgRx or a UI library.
+
+## End-to-End Tests
+
+- Tests in `e2e/` must pass unchanged against both frontends.
+- Select elements by role, label, or text rather than by framework-specific markup.
 
 ## Git Workflow
 
@@ -105,7 +125,8 @@ feature/readme-polish
 A feature is done when:
 
 - The code compiles.
-- Tests pass.
+- Tests pass, including the end-to-end tests against both frontends if the user interface changed.
+- User-facing changes exist in both frontends.
 - No unnecessary dependencies were added.
 - No secrets are committed.
 - Controllers do not expose JPA entities.

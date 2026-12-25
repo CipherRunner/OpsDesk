@@ -1,0 +1,33 @@
+<main class="login-page">
+  <!-- ngNativeValidate keeps the browser's own "fill out this field" message for empty fields. -->
+  <form class="login-panel" ngNativeValidate [formGroup]="form" (ngSubmit)="submit()">
+    <div>
+      <p class="eyebrow">OpsDesk</p>
+      <h1>Sign in</h1>
+    </div>
+
+    <label class="field">
+      Username
+      <input autocomplete="username" formControlName="username" name="username" required type="text" />
+    </label>
+
+    <label class="field">
+      Password
+      <input
+        autocomplete="current-password"
+        formControlName="password"
+        name="password"
+        required
+        type="password"
+      />
+    </label>
+
+    @if (error()) {
+      <p class="form-error">{{ error() }}</p>
+    }
+
+    <button class="primary-button" type="submit" [disabled]="isSubmitting()">
+      {{ isSubmitting() ? 'Signing in...' : 'Sign in' }}
+    </button>
+  </form>
+</main>
