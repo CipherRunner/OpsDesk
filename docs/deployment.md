@@ -21,6 +21,9 @@ For `docker-compose.prod.yml`, set these values outside the repository before ru
 | --- | --- | --- |
 | `POSTGRES_PASSWORD` | Yes | Secret password for PostgreSQL and the backend datasource. |
 | `OPS_DESK_JWT_SECRET` | Yes | Secret used to sign JWTs. Use a long random value and do not use the development fallback. |
+| `OPS_DESK_ACCESS_TOKEN_TTL` | No | Access token lifetime as an ISO-8601 duration. Defaults to `PT15M`. |
+| `OPS_DESK_REFRESH_TOKEN_TTL` | No | Refresh token lifetime. Defaults to `P7D`. |
+| `OPS_DESK_REFRESH_COOKIE_SECURE` | No | Defaults to `true`, which requires HTTPS. Do not disable it outside local runs. |
 | `POSTGRES_DB` | No | Database name. Defaults to `opsdesk`. |
 | `POSTGRES_USER` | No | Database user. Defaults to `opsdesk`. |
 | `FRONTEND_PORT` | No | Host port for the frontend container. Defaults to `3000`. |
@@ -46,6 +49,7 @@ If the backend is deployed outside Compose, provide the equivalent Spring dataso
 
 - Docker and Docker Compose are available on the target host.
 - The database volume is persistent and backed up by host-level processes outside this repository.
+- Users reach the frontend over HTTPS; browsers do not store the `Secure` refresh cookie from a plain HTTP host.
 - TLS termination, domain routing, and any public reverse proxy are provided outside this Compose file.
 - The backend can reach PostgreSQL at the configured datasource URL.
 - The frontend is served from the same origin as `/api`, or an external reverse proxy preserves that path.
