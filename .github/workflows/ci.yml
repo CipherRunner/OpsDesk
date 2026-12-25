@@ -38,12 +38,21 @@ jobs:
         run: ./mvnw -B test
 
   frontend:
-    name: Frontend checks
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The ruleset of the main branch requires a check with exactly this name.
+          - name: Frontend checks
+            app: frontend
+          - name: Frontend checks (Angular)
+            app: frontend-angular
 
     defaults:
       run:
-        working-directory: frontend
+        working-directory: ${{ matrix.app }}
 
     steps:
       - name: Checkout repository
@@ -54,7 +63,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
 
       - name: Install frontend dependencies
         run: npm ci
@@ -68,6 +77,51 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+  e2e:
+    name: End-to-end tests (${{ matrix.frontend }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        frontend: [react, angular]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      # The same script people use, so the frontend choice is tested as well.
+      - name: Start the stack
+        run: ./start.sh ${{ matrix.frontend }}
+
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        working-directory: e2e
+        run: npm test
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.frontend }}
+          path: e2e/playwright-report
+          if-no-files-found: ignore
+
   docker:
     name: Docker build (${{ matrix.service }})
     runs-on: ubuntu-latest
@@ -78,6 +132,8 @@ jobs:
             context: ./backend
           - service: frontend
             context: ./frontend
+          - service: frontend-angular
+            context: ./frontend-angular
 
     steps:
       - name: Checkout repository
@@ -93,5 +149,6 @@ jobs:
         with:
           context: ${{ matrix.context }}
           push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # One cache per image; with a shared one the parallel builds overwrite each other.
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
