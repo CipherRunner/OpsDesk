@@ -1,0 +1,54 @@
+<section class="page">
+  <div class="page-header page-header-row">
+    <div>
+      <p class="eyebrow">Queue</p>
+      <h1>Tickets</h1>
+    </div>
+
+    <a class="primary-link" routerLink="/tickets/new">New ticket</a>
+  </div>
+
+  <div class="panel filter-panel">
+    <label class="field compact-field">
+      Status
+      <select #statusSelect (change)="changeFilter('status', statusSelect.value)">
+        <option value="" [selected]="!filters().status">All</option>
+        @for (option of statuses; track option) {
+          <option [value]="option" [selected]="option === filters().status">
+            {{ option | enumLabel }}
+          </option>
+        }
+      </select>
+    </label>
+
+    <label class="field compact-field">
+      Priority
+      <select #prioritySelect (change)="changeFilter('priority', prioritySelect.value)">
+        <option value="" [selected]="!filters().priority">All</option>
+        @for (option of priorities; track option) {
+          <option [value]="option" [selected]="option === filters().priority">
+            {{ option | enumLabel }}
+          </option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (error()) {
+    <p class="form-error">{{ error() }}</p>
+  }
+
+  @if (tickets.isLoading()) {
+    <div class="panel loading-panel">Loading tickets...</div>
+  } @else {
+    <!-- value() throws while the resource is in the error state, hence hasValue(). -->
+    @let list = tickets.hasValue() ? tickets.value() : undefined;
+    <app-ticket-table [tickets]="list?.content ?? []" (ticketClick)="openTicket($event)" />
+    <app-pagination
+      [page]="list?.page ?? filters().page"
+      [totalElements]="list?.totalElements ?? 0"
+      [totalPages]="list?.totalPages ?? 0"
+      (pageChange)="changePage($event)"
+    />
+  }
+</section>

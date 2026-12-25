@@ -1,0 +1,31 @@
+<form class="panel form-panel" [formGroup]="form" (ngSubmit)="submit()">
+  <label class="field">
+    Title
+    <input formControlName="title" maxlength="255" name="title" type="text" />
+  </label>
+
+  <label class="field">
+    Description
+    <textarea formControlName="description" name="description" rows="6"></textarea>
+  </label>
+
+  <label class="field">
+    Priority
+    <select formControlName="priority" name="priority">
+      @for (option of priorities; track option) {
+        <option [value]="option">{{ option | enumLabel }}</option>
+      }
+    </select>
+  </label>
+
+  @if (validationError()) {
+    <p class="form-error">{{ validationError() }}</p>
+  }
+  @if (error()) {
+    <p class="form-error">{{ error() }}</p>
+  }
+
+  <button class="primary-button form-action" [disabled]="isSubmitting()">
+    {{ isSubmitting() ? 'Creating...' : 'Create ticket' }}
+  </button>
+</form>
